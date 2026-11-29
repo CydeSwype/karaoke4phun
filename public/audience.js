@@ -14,6 +14,8 @@ let playerReady = false;
 let loadedVideoId = null;
 let wantPlaying = false;
 let muted = true;
+let waitingSince = 0; // when this screen started waiting for the main TV to play the current song
+const WAITING_HINT_MS = 15_000;
 
 $('#code').textContent = code;
 
@@ -56,6 +58,10 @@ function sync() {
     $('#im-singer').textContent = now.singerName;
     $('#im-title').textContent = cleanTitle(now.title);
   }
+  // The TV normally starts within a few seconds. If it doesn't (its tab is closed, or in the
+  // background where the browser pauses it), say so instead of showing "Next up" forever.
+  waitingSince = now && !onScreen ? waitingSince || Date.now() : 0;
+  $('#im-waiting').classList.toggle('hidden', !waitingSince || Date.now() - waitingSince < WAITING_HINT_MS);
 
   if (!playerReady) return;
   if (!onScreen) {
