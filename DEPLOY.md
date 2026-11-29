@@ -18,6 +18,17 @@ one-tap "install app" prompt on Android.
 
 ## One-time server setup
 
+**Quick path:** after the DNS record (step 1), run `deploy/setup-server.sh` as root on the server. It does steps
+2 to 5 with CloudPanel's `clpctl` (no CloudPanel web UI needed), using site user `karaoke`:
+
+```bash
+curl -sLO https://raw.githubusercontent.com/CydeSwype/karaoke4phun/main/deploy/setup-server.sh
+bash setup-server.sh
+```
+
+Then put the YouTube key in `/home/karaoke/karaoke4phun/.env` and do step 6. The manual steps below are what the
+script automates.
+
 Steps 1 to 3 and 6 need your accounts (Cloudflare, CloudPanel, Hetzner console for root, GitHub).
 
 1. **DNS (Cloudflare):** add an `A` record, `karaoke` pointing at the server's IP. Either proxy mode works, but if it
