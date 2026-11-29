@@ -1,16 +1,59 @@
 # karaoke4phun
 
-Party karaoke with a TV, everyone's phones, and YouTube's karaoke videos.
+Party karaoke with a TV, everyone's phones, and YouTube's karaoke videos. Live at
+**https://karaoke.iandmiller.com** (or run it yourself, below).
 
-- **TV screen** (`/host`) plays the queue in YouTube's embedded player, shows who's singing and who's next, and puts a QR code on screen for joining.
-- **Phones** scan the QR code, pick a name, search YouTube (or paste a link), preview a video on their own phone, and queue songs. They can swap their own song for a better version or remove it. Anyone can pause, restart, or skip.
-- **Fair rotation**: everyone gets one song per round, however many they queue. People who join mid-round go to the back of that round.
-- **Host phone**: scan the *host* QR code (on the TV's start screen, or press **H**) to get host tools:
-  - reorder the queue (up, down, play next) and remove or swap anyone's song. Reordering switches to a custom order where new songs go to the end, until you switch back to fair rotation
-  - add songs for anyone, including people without a phone
-  - see how many songs each singer has sung and queued
-  - show or hide the TV's queue sidebar
-- **Audience screen** (`/a/CODE`, link under **H** on the TV): for a second TV. It mirrors the main TV's video in sync (muted, since the main TV has the sound) with a ticker of who's singing and the next three singers.
+## The screens
+
+| Screen | Address | Runs on | What it does |
+|---|---|---|---|
+| **Main TV** | `/host` | The computer plugged into the TV with the speakers | Plays the songs with sound, shows who's singing and who's next, and puts the join QR code on screen. Plays background music between songs. |
+| **Audience screen** | `/a/CODE` | Any extra screen (a second TV, a projector, a laptop facing the crowd) | Shows the same video in sync, muted by default, with a scrolling ticker of who's singing now and the next three singers. Has a sound button if this screen is the only one with speakers. |
+| **Phone** | `/r/CODE` (from the QR code) | Each guest's phone | Search or paste a YouTube link, preview a video on the phone, queue songs, see the queue and your place in it, pause or skip. |
+| **Host phone** | the *host* QR code | The host's phone | Everything a phone does, plus a **Host** tab for running the party (below). |
+| **Landing page** | `/` | Anywhere | Links to start a TV, join a party by code, or open an audience screen. Installed phone apps open here. |
+
+The **H** key on the main TV shows the host QR code and the audience screen's address and QR code.
+
+## Setups
+
+- **One TV and phones (the usual party).** Open `/host` on the computer driving the TV, click
+  **Start the party**, and press **F** for fullscreen. Guests scan the QR code. You scan the host QR code (press **H**)
+  to run things from your phone.
+- **Two screens.** Do the above, then open the audience link (under **H**) on the second screen. Leave it muted so it
+  doesn't echo the main TV. Put each screen in its **own window** and keep both in front, because browsers can pause
+  video in background tabs. If the main TV isn't playing, the audience screen says it's waiting for it.
+- **Guests without phones.** The host adds songs for them from the host phone (**Adding for → Someone new…**). They
+  take turns in the rotation like everyone else.
+- **Trying it on one laptop.** Open `/host` in one window and click **Start the party**. Open the join link in a
+  phone-sized second window (or on your real phone) to queue songs. Only the `/host` window plays sound unless you turn
+  sound on in an audience window.
+
+## What people can do
+
+**Everyone with a phone**
+- Join by scanning the QR code and picking a name. No account or app needed, though phones can install it to the home screen.
+- Search YouTube (optionally karaoke versions only) or paste a YouTube link.
+- Preview a video on their own phone before adding it, to check it's the right version.
+- Queue as many songs as they like. **Fair rotation** still gives everyone one song per round, and people who join
+  mid-round go to the back of that round.
+- See the queue, their place in it, and a heads-up when they're next.
+- Swap their own queued song for a better version, or remove it.
+- Pause, resume, restart or skip the current song (it's a party).
+
+**The host (host phone)**
+- Reorder the queue (up, down, play next) and remove or swap anyone's song. Reordering switches to a custom order where
+  new songs go to the end, until you switch back to fair rotation.
+- Add songs for anyone, including guests without a phone.
+- See how many songs each singer has sung and has queued, to keep the mix fair.
+- Show or hide the main TV's queue sidebar (for example, a clean full-screen video on the real TV).
+- Turn the between-song music on or off.
+- Get the audience screen's link.
+
+**The main TV**
+- Shows a short "Next up" card between songs, then plays the next video.
+- Skips videos YouTube won't embed and says so.
+- Keyboard shortcuts for whoever is next to it (below).
 
 ## Run it
 
@@ -45,6 +88,7 @@ The free quota is 10,000 units a day and a search costs about 101, so roughly 10
 | Space | Pause / play |
 | N or → | Skip |
 | S | Show / hide the queue sidebar |
+| M | Turn the between-song music on / off |
 | H | Show the host and audience-screen QR codes |
 | F | Fullscreen (also works on the audience screen) |
 
@@ -57,6 +101,8 @@ server/youtube.js  YouTube search with on-disk cache; link parsing; oEmbed looku
 public/host.*      TV screen with the YouTube IFrame player
 public/remote.*    Phone remote (host tools when opened from the host QR code)
 public/audience.*  Audience screen, synced to the TV's playback reports
+public/music.js    Generated background music for between songs
+public/index.html  Landing page
 ```
 
 The host link carries a secret key (`#host=…`). The phone remembers it and removes it from the address bar. Anyone with that link has host powers, so don't share the host QR code.
