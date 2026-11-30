@@ -45,6 +45,8 @@ const io = new Server(server);
 app.use(express.static(path.resolve('public'), { extensions: ['html'] }));
 app.get('/r/:code', (_req, res) => res.sendFile(path.resolve('public/remote.html')));
 app.get('/a/:code', (_req, res) => res.sendFile(path.resolve('public/audience.html')));
+// The Google Cast receiver is the TV screen, running on the Google TV itself.
+app.get('/cast', (_req, res) => res.sendFile(path.resolve('public/host.html')));
 
 app.get('/api/config', (_req, res) => res.json({ baseUrl: publicBaseUrl(), searchEnabled: hasApiKey() }));
 

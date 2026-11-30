@@ -11,6 +11,7 @@ Party karaoke with a TV, everyone's phones, and YouTube's karaoke videos. Live a
 | **Audience screen** | `/a/CODE` | Any extra screen (a second TV, a projector, a laptop facing the crowd) | Shows the same video in sync, muted by default, with a scrolling ticker of who's singing now and the next three singers. Has a sound button if this screen is the only one with speakers. |
 | **Phone** | `/r/CODE` (from the QR code) | Each guest's phone | Search or paste a YouTube link, preview a video on the phone, queue songs, see the queue and your place in it, pause or skip. |
 | **Host phone** | the *host* QR code | The host's phone | Everything a phone does, plus a **Host** tab for running the party (below). |
+| **Google TV (Cast)** | `/cast` | A Google TV or Chromecast, started from a Cast button | The main TV screen, running on the TV itself. It starts on its own and gets the party from the device that cast it. |
 | **Landing page** | `/` | Anywhere | Links to start a TV, join a party by code, or open an audience screen. Installed phone apps open here. |
 
 The **H** key on the main TV shows the host QR code and the audience screen's address and QR code.
@@ -27,8 +28,10 @@ The **H** key on the main TV shows the host QR code and the audience screen's ad
   take turns in the rotation like everyone else.
 - **Changing the party code.** Press **H** on the TV, then type a 4-letter code or pick **New random code**. Phones on
   the old code stay there until they scan the new QR code. The TV remembers its earlier codes, so you can switch back.
-- **Casting to a Chromecast or Google TV.** Casting a browser tab re-encodes the whole page over Wi-Fi, which can make
-  the sound stutter. For the smoothest sound, open the site in a browser on the TV itself, or use an HDMI cable.
+- **Google TV or Chromecast.** Use the app's own **Cast** button (on the TV page's start screen in Chrome, or the host
+  phone's **Host** tab in Chrome on Android), not Chrome's "Cast tab". The Google TV then runs the TV screen itself, so
+  video and sound play smoothly. The computer that cast it shows "Playing on …" and stays quiet. See
+  [Google Cast](#google-cast) below.
 - **Trying it on one laptop.** Open `/host` in one window and click **Start the party**. Open the join link in a
   phone-sized second window (or on your real phone) to queue songs. Only the `/host` window plays sound unless you turn
   sound on in an audience window.
@@ -102,7 +105,8 @@ The free quota is 10,000 units a day and a search costs about 101, so roughly 10
 server/index.js    Express + Socket.IO: rooms, search API, QR codes
 server/room.js     Queue and fair singer rotation (unit-tested)
 server/youtube.js  YouTube search with on-disk cache; link parsing; oEmbed lookup
-public/host.*      TV screen with the YouTube IFrame player
+public/host.*      TV screen with the YouTube IFrame player (also the Cast receiver at /cast)
+public/cast-sender.js  Cast button: sends the party to a Google TV
 public/remote.*    Phone remote (host tools when opened from the host QR code)
 public/audience.*  Audience screen, synced to the TV's playback reports
 public/music.js    Generated background music for between songs
@@ -112,6 +116,18 @@ public/index.html  Landing page
 The host link carries a secret key (`#host=…`). The phone remembers it and removes it from the address bar. Anyone with that link has host powers, so don't share the host QR code.
 
 Parties live in memory. If the server restarts, the TV gets the same party code back and phones reconnect, but the queue starts empty.
+
+## Google Cast
+
+The Cast button launches a custom receiver (Cast app ID `90E46CFE`, in `public/cast-sender.js`) that loads `/cast`, the
+TV screen in receiver mode. The sender passes the party code and host key over the `urn:x-cast:com.karaoke4phun`
+channel.
+
+- The receiver app is registered in the [Google Cast SDK Developer Console](https://cast.google.com/publish) with
+  receiver URL `https://karaoke.iandmiller.com/cast`. While it's unpublished, it only runs on Cast devices registered
+  there by serial number. After registering one, wait about 15 minutes and restart the device.
+- The Cast button only appears in Chrome, and only when a Cast device is on the network.
+- To try receiver mode in a normal browser, open `/cast#party=CODE&key=HOSTKEY`.
 
 ## Hosting it
 

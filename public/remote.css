@@ -150,3 +150,8 @@ select {
 .install .btn { flex: none; white-space: nowrap; }
 .install-x { flex: none; background: none; border: 0; color: var(--text-faint); font-size: 16px; padding: 4px 6px; }
 .name-screen .hint a, .hint a { color: var(--accent); }
+
+/* ---- Google Cast (host tab) ---- */
+.cast-setting { display: none; }
+.cast-ready .cast-setting { display: flex; }
+.cast-btn { display: block; width: 36px; height: 36px; flex: none; --connected-color: var(--accent); --disconnected-color: var(--text); }

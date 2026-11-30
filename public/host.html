@@ -19,6 +19,10 @@
         <img class="host-qr" alt="QR code for host controls">
         <p class="dim">📱 <strong>Host?</strong> Scan this with your phone to reorder the queue and control the TV. Keep it to yourself.</p>
       </div>
+      <p class="cast-row">
+        <google-cast-launcher class="cast-btn"></google-cast-launcher>
+        <span class="dim">Cast to a Google TV or Chromecast (Chrome only). It plays on the TV itself, for the smoothest sound.</span>
+      </p>
       <p class="dim start-code">Party code <strong class="room-code">····</strong> · press <kbd>H</kbd> to change it</p>
       <p class="faint small-print">Starting turns on sound (browsers need a click first).<br>Shortcuts: Space pause · N skip · S sidebar · M music · H host links · F fullscreen</p>
     </div>
@@ -96,11 +100,22 @@
     <p class="faint">Press H to close</p>
   </div>
 
+  <div id="casting" class="casting hidden">
+    <div>
+      <google-cast-launcher class="cast-btn big-cast"></google-cast-launcher>
+      <h2>Playing on <span id="casting-device">the TV</span></h2>
+      <p class="dim">The party runs on the TV now. Keep using phones as usual. This screen stays quiet.</p>
+      <p class="dim">Party code <strong class="room-code">····</strong> · press <kbd>H</kbd> for the host and audience links</p>
+      <button id="stop-casting" class="btn ghost" type="button">Stop casting and play here</button>
+    </div>
+  </div>
+
   <div class="toasts" id="toasts"></div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/common.js"></script>
   <script src="/music.js"></script>
+  <script src="/cast-sender.js"></script>
   <script src="/host.js"></script>
 </body>
 </html>

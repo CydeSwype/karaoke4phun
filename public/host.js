@@ -17,6 +17,11 @@ let player = null;
 let playerReady = false;
 let loadedEntryId = null; // the entry the player is (or is about to be) playing
 let intermissionTimer = null;
+// On a Google TV / Chromecast, this page is the Cast receiver (/cast): it starts by itself and
+// gets the party from the phone or computer that cast it.
+const RECEIVER = location.pathname.replace(/\/$/, '') === '/cast';
+const ON_CAST_DEVICE = /CrKey/.test(navigator.userAgent);
+let casting = false; // this computer has handed the party to a Google TV
 
 // ---- room ------------------------------------------------------------------
 
@@ -39,6 +44,7 @@ async function openRoom(switchTo) {
     store.set('hostKey', res.hostKey);
     store.set(`hostKey:${res.code}`, res.hostKey);
     await showLinks(res.code, res.hostKey);
+    if (!RECEIVER) CastSender.partyChanged();
     if (switching) toast(`Switched to party ${res.code}. Phones join with the new QR code.`);
     return true;
   } catch (err) {
@@ -69,7 +75,10 @@ $('#switch-form').addEventListener('submit', async (ev) => {
 });
 $('#switch-new').addEventListener('click', () => openRoom(''));
 
-socket.on('connect', () => openRoom());
+socket.on('connect', () => {
+  // A receiver that hasn't been told its party yet waits for the cast message.
+  if (!RECEIVER || store.get('hostCode')) openRoom();
+});
 socket.on('disconnect', () => toast('Lost connection to the party server — reconnecting…', { error: true }));
 socket.on('room:notice', ({ message }) => toast(message));
 socket.on('room:state', (s) => {
@@ -79,7 +88,7 @@ socket.on('room:state', (s) => {
   syncMusic();
 });
 socket.on('player:command', ({ action }) => {
-  if (!playerReady || !state?.nowPlaying) return;
+  if (!playerReady || casting || !state?.nowPlaying) return;
   if (action === 'pause') player.pauseVideo();
   if (action === 'play') player.playVideo();
   if (action === 'restart') {
@@ -118,7 +127,7 @@ $('#up-next').addEventListener('click', (ev) => {
 // ---- playback -------------------------------------------------------------------
 
 function syncPlayback() {
-  if (!started || !playerReady) return;
+  if (!started || !playerReady || casting) return;
   const now = state?.nowPlaying;
   if (!now) {
     clearIntermission();
@@ -137,7 +146,7 @@ function syncPlayback() {
 // Background music plays whenever nothing is on the player: waiting for the first song, or between songs.
 function syncMusic() {
   const gap = !state?.nowPlaying || intermissionTimer !== null;
-  if (started && gap && state?.display?.music !== false) MUSIC.play();
+  if (started && !casting && gap && state?.display?.music !== false) MUSIC.play();
   else MUSIC.stop();
 }
 
@@ -170,7 +179,7 @@ function clearIntermission() {
 
 let statusTimer = null;
 function reportStatus() {
-  if (!playerReady) return;
+  if (!playerReady || casting) return;
   const playing = player.getPlayerState() === YT.PlayerState.PLAYING;
   socket.emit('player:status', {
     entryId: loadedEntryId,
@@ -184,7 +193,7 @@ function reportStatus() {
 }
 
 function songFinished(error) {
-  if (!loadedEntryId) return;
+  if (!loadedEntryId || casting) return;
   call(socket, 'player:ended', { entryId: loadedEntryId, error }).catch(() => {});
 }
 
@@ -193,7 +202,7 @@ window.onYouTubeIframeAPIReady = () => {
   player = new YT.Player('player', {
     width: '100%',
     height: '100%',
-    playerVars: { autoplay: 1, controls: 1, rel: 0, playsinline: 1, iv_load_policy: 3, fs: 0 },
+    playerVars: { autoplay: 1, controls: RECEIVER ? 0 : 1, rel: 0, playsinline: 1, iv_load_policy: 3, fs: 0 },
     events: {
       onReady: () => {
         playerReady = true;
@@ -208,15 +217,81 @@ window.onYouTubeIframeAPIReady = () => {
   });
 };
 
-$('#start-btn').addEventListener('click', () => {
+function start() {
+  if (started) return;
   started = true;
-  MUSIC.unlock(); // needs this click to be allowed to make sound
+  MUSIC.unlock(); // needs a click to be allowed to make sound (Cast devices allow it anyway)
   syncMusic();
   $('#start').classList.add('hidden');
   const s = document.createElement('script');
   s.src = 'https://www.youtube.com/iframe_api';
   document.head.append(s);
-});
+}
+$('#start-btn').addEventListener('click', start);
+
+// ---- Google Cast ------------------------------------------------------------------
+
+/** Joins the party a sender told us about: a cast message, or #party=CODE&key=KEY for testing. */
+function receiveParty({ code, hostKey } = {}) {
+  code = String(code ?? '').toUpperCase();
+  if (!/^[A-Z]{4}$/.test(code) || !/^[a-f0-9]{16}$/.test(String(hostKey))) return;
+  store.set(`hostKey:${code}`, hostKey);
+  if (store.get('hostCode') === code && store.get('hostKey') === hostKey && state?.code === code) return;
+  store.set('hostCode', code);
+  store.set('hostKey', hostKey);
+  openRoom(code);
+}
+
+if (RECEIVER) {
+  document.body.classList.add('receiver');
+  start();
+  if (ON_CAST_DEVICE) {
+    const s = document.createElement('script');
+    s.src = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
+    s.onload = () => {
+      const context = cast.framework.CastReceiverContext.getInstance();
+      context.addCustomMessageListener(CAST_NS, (ev) => {
+        const data = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+        if (data?.type === 'party') receiveParty(data);
+      });
+      const options = new cast.framework.CastReceiverOptions();
+      options.customNamespaces = { [CAST_NS]: cast.framework.system.MessageType.JSON };
+      options.disableIdleTimeout = true; // stay up between songs; there's no Cast media session
+      options.skipPlayersLoad = true; // we use YouTube's player, not Cast's
+      context.start(options);
+    };
+    document.head.append(s);
+  } else {
+    // Testing in a normal browser: /cast#party=CODE&key=KEY
+    const hash = new URLSearchParams(location.hash.slice(1));
+    receiveParty({ code: hash.get('party'), hostKey: hash.get('key') });
+  }
+} else {
+  CastSender.init({
+    party: () => (store.get('hostCode') ? { code: store.get('hostCode'), hostKey: store.get('hostKey') } : null),
+    onChange: setCasting,
+  });
+}
+
+/** While a Google TV has the party, this computer goes quiet so there aren't two TVs playing. */
+function setCasting(on, deviceName) {
+  casting = on;
+  $('#casting').classList.toggle('hidden', !on);
+  if (on) {
+    $('#casting-device').textContent = deviceName;
+    $('#start').classList.add('hidden');
+    clearIntermission();
+    clearTimeout(statusTimer);
+    loadedEntryId = null;
+    if (playerReady) player.stopVideo();
+    MUSIC.stop();
+  } else {
+    if (!started) $('#start').classList.remove('hidden');
+    syncPlayback();
+    syncMusic();
+  }
+}
+$('#stop-casting').addEventListener('click', () => CastSender.stop());
 
 // ---- keyboard ---------------------------------------------------------------------
 
