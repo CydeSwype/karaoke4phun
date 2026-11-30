@@ -43,6 +43,7 @@ async function join(name) {
     $('#me').classList.remove('hidden');
     $('#host-badge').classList.toggle('hidden', !isAdmin);
     $('#host-tab').classList.toggle('hidden', !isAdmin);
+    if (isAdmin) CastSender.init({ party: () => ({ code, hostKey }) });
     $('#name-screen').classList.add('hidden');
     $('#app').classList.remove('hidden');
     if (state) render();

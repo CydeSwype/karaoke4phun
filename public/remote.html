@@ -112,6 +112,13 @@
         </div>
         <button class="btn ghost small" id="fair-btn">Use fair rotation</button>
       </div>
+      <div class="setting cast-setting">
+        <div>
+          <strong>Cast to a TV</strong>
+          <p class="faint">Send the party to a Google TV or Chromecast. It plays on the TV itself. Chrome on Android only.</p>
+        </div>
+        <google-cast-launcher class="cast-btn"></google-cast-launcher>
+      </div>
       <h3 class="section-title">Singers tonight</h3>
       <ul id="singers" class="singers"></ul>
       <h3 class="section-title">Audience screen</h3>
@@ -139,6 +146,7 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/common.js"></script>
   <script src="/install.js"></script>
+  <script src="/cast-sender.js"></script>
   <script src="/remote.js"></script>
 </body>
 </html>

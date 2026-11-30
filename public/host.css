@@ -108,3 +108,18 @@ body { overflow: hidden; }
 }
 .switch-form input:focus { border-color: var(--accent); }
 .link-card #switch-new { width: 100%; margin-top: 8px; }
+
+/* ---- Google Cast ---- */
+.cast-row { display: none; gap: 12px; align-items: center; justify-content: center; max-width: 460px; margin: 0 auto 12px; text-align: left; font-size: 14px; }
+.cast-ready .cast-row { display: flex; }
+.cast-btn { display: block; width: 36px; height: 36px; flex: none; cursor: pointer; --connected-color: var(--accent); --disconnected-color: var(--text); }
+.cast-btn.big-cast { width: 64px; height: 64px; margin: 0 auto 12px; }
+.casting { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; text-align: center; padding: 24px; background: radial-gradient(70% 60% at 50% 40%, rgba(255, 79, 139, .22), transparent 70%), var(--bg); }
+.casting h2 { font: 800 clamp(32px, 5vw, 64px) var(--font-display); margin: 0 0 12px; }
+.casting p { margin: 8px auto; max-width: 48ch; }
+.casting .room-code { font: inherit; font-weight: 800; letter-spacing: .12em; color: var(--text); }
+.casting kbd { font: inherit; font-weight: 700; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); }
+.casting .btn { margin-top: 20px; }
+/* The receiver runs on a TV with no mouse or keyboard. */
+.receiver { cursor: none; }
+.receiver .x { display: none; }
