@@ -88,10 +88,23 @@ body { overflow: hidden; }
 .host-qr-row .host-qr { width: 104px; height: 104px; flex: none; }
 .host-qr, .audience-qr { background: #fff; border-radius: 10px; padding: 6px; }
 
-.links { position: fixed; inset: 0; z-index: 30; background: rgba(8, 7, 12, .94); display: grid; place-content: center; gap: 24px; text-align: center; padding: 24px; }
+.links { position: fixed; inset: 0; z-index: 50; background: rgba(8, 7, 12, .94); display: grid; place-content: center; gap: 24px; text-align: center; padding: 24px; }
 .links-inner { display: flex; gap: 32px; flex-wrap: wrap; justify-content: center; }
 .link-card { background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; width: 300px; }
 .link-card img { width: 200px; height: 200px; margin: 0 auto 12px; }
 .link-card h3 { margin: 0 0 4px; font-family: var(--font-display); font-size: 22px; }
 .link-card p { margin: 4px 0 0; font-size: 14px; }
 .audience-url { overflow-wrap: anywhere; }
+
+/* ---- switching party code ---- */
+.start-code { margin: 0 0 8px; }
+.start-code .room-code { font: inherit; font-weight: 800; letter-spacing: .12em; color: var(--text); }
+.start-code kbd { font: inherit; font-weight: 700; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); }
+.link-card .big-code { font-size: 56px; margin: 40px 0 36px; }
+.switch-form { display: flex; gap: 8px; margin-top: 12px; }
+.switch-form input {
+  flex: 1; min-width: 0; background: var(--bg-sunken); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; font: 700 18px var(--font); letter-spacing: .2em; text-transform: uppercase; text-align: center; outline: none;
+}
+.switch-form input:focus { border-color: var(--accent); }
+.link-card #switch-new { width: 100%; margin-top: 8px; }

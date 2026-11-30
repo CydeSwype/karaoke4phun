@@ -20,29 +20,56 @@ let intermissionTimer = null;
 
 // ---- room ------------------------------------------------------------------
 
-async function openRoom() {
+const newHostKey = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+/**
+ * Opens this TV's party. With no argument, reopens the last one (or starts a new one).
+ * switchTo: a 4-letter code the host picked, or '' for a new random code.
+ */
+async function openRoom(switchTo) {
+  const switching = typeof switchTo === 'string';
+  const code = switching ? switchTo.trim().toUpperCase() : store.get('hostCode');
+  // Remember each party's host key, so switching back to an earlier code of ours works.
+  const hostKey = code
+    ? store.get(`hostKey:${code}`) ?? (code === store.get('hostCode') ? store.get('hostKey') : null) ?? newHostKey()
+    : null;
   try {
-    const { code, hostKey } = await call(socket, 'host:open', { code: store.get('hostCode'), hostKey: store.get('hostKey') });
-    store.set('hostCode', code);
-    store.set('hostKey', hostKey);
-    const { baseUrl } = await fetch('/api/config').then((r) => r.json());
-    const joinUrl = `${baseUrl}/r/${code}`;
-    const hostUrl = `${joinUrl}#host=${hostKey}`;
-    const audienceUrl = `${baseUrl}/a/${code}`;
-    const qr = (url) => `/api/qr?url=${encodeURIComponent(url)}`;
-    const bare = (url) => url.replace(/^https?:\/\//, '');
-    $('#room-code').textContent = code;
-    $$('.join-url').forEach((n) => (n.textContent = bare(joinUrl)));
-    $$('.qr').forEach((img) => (img.src = qr(joinUrl)));
-    $$('.host-qr').forEach((img) => (img.src = qr(hostUrl)));
-    $$('.audience-qr').forEach((img) => (img.src = qr(audienceUrl)));
-    $('.audience-url').textContent = bare(audienceUrl);
+    const res = await call(socket, 'host:open', { code: code || null, hostKey, strict: switching && Boolean(code) });
+    store.set('hostCode', res.code);
+    store.set('hostKey', res.hostKey);
+    store.set(`hostKey:${res.code}`, res.hostKey);
+    await showLinks(res.code, res.hostKey);
+    if (switching) toast(`Switched to party ${res.code}. Phones join with the new QR code.`);
+    return true;
   } catch (err) {
     toast(err.message, { error: true });
+    return false;
   }
 }
 
-socket.on('connect', openRoom);
+async function showLinks(code, hostKey) {
+  const { baseUrl } = await fetch('/api/config').then((r) => r.json());
+  const joinUrl = `${baseUrl}/r/${code}`;
+  const hostUrl = `${joinUrl}#host=${hostKey}`;
+  const audienceUrl = `${baseUrl}/a/${code}`;
+  const qr = (url) => `/api/qr?url=${encodeURIComponent(url)}`;
+  const bare = (url) => url.replace(/^https?:\/\//, '');
+  $$('.room-code').forEach((n) => (n.textContent = code));
+  $$('.join-url').forEach((n) => (n.textContent = bare(joinUrl)));
+  $$('.qr').forEach((img) => (img.src = qr(joinUrl)));
+  $$('.host-qr').forEach((img) => (img.src = qr(hostUrl)));
+  $$('.audience-qr').forEach((img) => (img.src = qr(audienceUrl)));
+  $('.audience-url').textContent = bare(audienceUrl);
+}
+
+$('#switch-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const input = $('#switch-code');
+  if (await openRoom(input.value)) input.value = '';
+});
+$('#switch-new').addEventListener('click', () => openRoom(''));
+
+socket.on('connect', () => openRoom());
 socket.on('disconnect', () => toast('Lost connection to the party server — reconnecting…', { error: true }));
 socket.on('room:notice', ({ message }) => toast(message));
 socket.on('room:state', (s) => {
@@ -197,6 +224,7 @@ document.addEventListener('keydown', (ev) => {
   if (ev.target.closest('input')) return;
   const key = ev.key.toLowerCase();
   if (key === 'h') return $('#links').classList.toggle('hidden');
+  if (key === 'escape') return $('#links').classList.add('hidden');
   if (!started) return;
   if (key === 's' && state) {
     call(socket, 'admin:display', { sidebar: state.display?.sidebar === false }).catch(() => {});

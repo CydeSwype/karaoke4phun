@@ -99,17 +99,22 @@ io.on('connection', (socket) => {
   };
   const sendToTv = (event, data) => io.to(`${room.code}:tv`).emit(event, data);
 
-  socket.on('host:open', handle(({ code, hostKey }) => {
+  socket.on('host:open', handle(({ code, hostKey, strict }) => {
     // Reopen the TV's previous party if it proves it owns it (hostKey). After a server restart,
     // recreate it under the same code and key so phones, including the host's, keep working.
+    // strict: the host typed this code, so say if it's taken instead of picking another one.
     const wanted = String(code ?? '').toUpperCase();
     const existing = rooms.get(wanted);
+    if (strict && !/^[A-Z]{4}$/.test(wanted)) throw new Error('A party code is 4 letters');
+    if (strict && existing && existing.hostKey !== hostKey) throw new Error(`Party ${wanted} is already running on another TV. Pick a different code.`);
     if (existing && existing.hostKey === hostKey) room = existing;
     else {
       if (rooms.size >= MAX_ROOMS || !newRoomLimiter.hit(clientIp(socket))) throw new Error('Too many new parties right now. Try again in a bit.');
       room = !existing && /^[A-Z]{4}$/.test(wanted) && isHostKey(hostKey) ? new Room(wanted, hostKey) : new Room(makeRoomCode(new Set(rooms.keys())));
     }
     rooms.set(room.code, room);
+    // Switching parties: stop getting the old party's updates.
+    for (const r of socket.rooms) if (r !== socket.id) socket.leave(r);
     role = 'tv';
     isAdmin = true;
     socket.join(room.code);

@@ -19,6 +19,7 @@
         <img class="host-qr" alt="QR code for host controls">
         <p class="dim">📱 <strong>Host?</strong> Scan this with your phone to reorder the queue and control the TV. Keep it to yourself.</p>
       </div>
+      <p class="dim start-code">Party code <strong class="room-code">····</strong> · press <kbd>H</kbd> to change it</p>
       <p class="faint small-print">Starting turns on sound (browsers need a click first).<br>Shortcuts: Space pause · N skip · S sidebar · M music · H host links · F fullscreen</p>
     </div>
   </div>
@@ -61,7 +62,7 @@
         <img class="qr" alt="QR code to join the party">
         <div>
           <p class="eyebrow">Join</p>
-          <p class="room-code" id="room-code">····</p>
+          <p class="room-code">····</p>
           <p class="join-url"></p>
         </div>
       </div>
@@ -80,6 +81,16 @@
         <h3>Audience screen</h3>
         <p class="dim">Open on a second TV or laptop:</p>
         <p class="audience-url"></p>
+      </div>
+      <div class="link-card">
+        <p class="room-code big-code">····</p>
+        <h3>Party code</h3>
+        <form id="switch-form" class="switch-form">
+          <input id="switch-code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" aria-label="Party code to switch to" required pattern="[A-Za-z]{4}">
+          <button class="btn">Switch</button>
+        </form>
+        <button id="switch-new" class="btn ghost" type="button">New random code</button>
+        <p class="faint small-print">Phones on the old code stay there until they scan the new QR code.</p>
       </div>
     </div>
     <p class="faint">Press H to close</p>
