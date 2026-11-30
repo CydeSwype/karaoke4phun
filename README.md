@@ -25,6 +25,10 @@ The **H** key on the main TV shows the host QR code and the audience screen's ad
   video in background tabs. If the main TV isn't playing, the audience screen says it's waiting for it.
 - **Guests without phones.** The host adds songs for them from the host phone (**Adding for → Someone new…**). They
   take turns in the rotation like everyone else.
+- **Changing the party code.** Press **H** on the TV, then type a 4-letter code or pick **New random code**. Phones on
+  the old code stay there until they scan the new QR code. The TV remembers its earlier codes, so you can switch back.
+- **Casting to a Chromecast or Google TV.** Casting a browser tab re-encodes the whole page over Wi-Fi, which can make
+  the sound stutter. For the smoothest sound, open the site in a browser on the TV itself, or use an HDMI cable.
 - **Trying it on one laptop.** Open `/host` in one window and click **Start the party**. Open the join link in a
   phone-sized second window (or on your real phone) to queue songs. Only the `/host` window plays sound unless you turn
   sound on in an audience window.
@@ -89,7 +93,7 @@ The free quota is 10,000 units a day and a search costs about 101, so roughly 10
 | N or → | Skip |
 | S | Show / hide the queue sidebar |
 | M | Turn the between-song music on / off |
-| H | Show the host and audience-screen QR codes |
+| H | Show the host and audience-screen QR codes, and change the party code |
 | F | Fullscreen (also works on the audience screen) |
 
 ## How it fits together
