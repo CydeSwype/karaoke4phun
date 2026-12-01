@@ -13,7 +13,7 @@
 # It never touches other sites or users.
 set -euo pipefail
 
-DOMAIN="${DOMAIN:-karaoke.iandmiller.com}"
+DOMAIN="${DOMAIN:-karaokefun.app}"
 SITE_USER="${SITE_USER:-karaoke}"
 PORT="${PORT:-3000}"
 DEPLOY_PUBKEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBs5tHqIkwk26hKzwJxBBFXIRZjONKx/x78ObULqhLek karaoke4phun GitHub Actions deploy"

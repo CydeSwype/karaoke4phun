@@ -1,0 +1,12 @@
+/* Privacy policy and terms pages. */
+body { background: radial-gradient(60% 40% at 20% 0%, rgba(255,79,139,.12), transparent 70%), var(--bg); }
+.legal { max-width: 680px; margin: 0 auto; padding: 32px 16px 64px; line-height: 1.6; }
+.legal .home { display: inline-block; font-size: 22px; color: var(--text); text-decoration: none; margin-bottom: 24px; }
+.legal h1 { font-family: var(--font-display); font-size: clamp(32px, 7vw, 44px); margin: 0 0 4px; line-height: 1.1; }
+.legal h2 { font-family: var(--font-display); font-size: 22px; margin: 32px 0 8px; }
+.legal p, .legal li { color: var(--text-dim); }
+.legal strong { color: var(--text); font-weight: 600; }
+.legal ul { padding-left: 20px; }
+.legal li { margin: 6px 0; }
+.legal a { color: var(--accent); }
+.legal a.home { color: var(--text); }

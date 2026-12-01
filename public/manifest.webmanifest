@@ -1,6 +1,6 @@
 {
-  "name": "karaoke4phun",
-  "short_name": "karaoke4phun",
+  "name": "karaokefun",
+  "short_name": "karaokefun",
   "description": "Party karaoke: join with your phone, queue songs from YouTube.",
   "start_url": "/",
   "scope": "/",

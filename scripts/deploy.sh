@@ -30,7 +30,7 @@ echo "==> Verifying"
 code=000
 for i in 1 2 3 4 5 6; do
   sleep 3
-  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$DEPLOY_URL/api/config" || true)
+  code=$(curl -sL -o /dev/null -w '%{http_code}' --max-time 10 "$DEPLOY_URL/api/config" || true)
   [ "$code" = "200" ] && { echo "App is up (HTTP 200)."; exit 0; }
 done
 echo "App did not come back (last HTTP $code)" >&2

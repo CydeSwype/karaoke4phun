@@ -3,7 +3,7 @@
 // natively instead of being re-encoded from a casted browser tab. Works in Chrome only.
 
 const CAST_APP_ID = '90E46CFE';
-const CAST_NS = 'urn:x-cast:com.karaoke4phun';
+const CAST_NS = 'urn:x-cast:com.karaokefun';
 
 const CastSender = (() => {
   let getParty = () => null;

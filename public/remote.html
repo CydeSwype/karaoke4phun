@@ -8,9 +8,9 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="karaoke4phun">
+  <meta name="apple-mobile-web-app-title" content="karaokefun">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <title>karaoke4phun</title>
+  <title>karaokefun</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/styles.css">
@@ -18,7 +18,7 @@
 </head>
 <body>
   <header class="top">
-    <span class="logo">k<b>4</b>p</span>
+    <span class="logo">k<b>fun</b></span>
     <span class="code">Party <strong id="code">····</strong></span>
     <span id="host-badge" class="host-badge hidden">HOST</span>
     <button id="me" class="me hidden" title="Change your name"></button>
@@ -26,7 +26,7 @@
 
   <!-- First visit: ask for a name -->
   <section id="name-screen" class="name-screen hidden">
-    <h1 class="logo">karaoke<b>4</b>phun</h1>
+    <h1 class="logo">karaoke<b>fun</b></h1>
     <form id="name-form">
       <label for="name-input">What should the TV call you?</label>
       <input id="name-input" maxlength="24" autocomplete="nickname" placeholder="Your name" required>
@@ -81,6 +81,9 @@
       </label>
       <p id="search-hint" class="hint faint"></p>
       <ul id="results" class="results"></ul>
+      <p class="hint faint" style="font-size:12px">Search by YouTube ·
+        <a class="faint" href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a> ·
+        <a class="faint" href="/privacy" target="_blank">Privacy</a></p>
     </div>
 
     <div id="tab-queue" class="panel hidden">
