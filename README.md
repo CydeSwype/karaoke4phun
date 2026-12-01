@@ -1,7 +1,7 @@
 # karaokefun
 
 Party karaoke with a TV, everyone's phones, and YouTube's karaoke videos. Live at
-**https://karaoke.iandmiller.com** (or run it yourself, below).
+**https://karaokefun.app** (or run it yourself, below).
 
 ## The screens
 
@@ -124,7 +124,7 @@ TV screen in receiver mode. The sender passes the party code and host key over t
 channel.
 
 - The receiver app is registered in the [Google Cast SDK Developer Console](https://cast.google.com/publish) with
-  receiver URL `https://karaoke.iandmiller.com/cast`. While it's unpublished, it only runs on Cast devices registered
+  receiver URL `https://karaokefun.app/cast`. While it's unpublished, it only runs on Cast devices registered
   there by serial number. After registering one, wait about 15 minutes and restart the device.
 - The Cast button only appears in Chrome, and only when a Cast device is on the network.
 - To try receiver mode in a normal browser, open `/cast#party=CODE&key=HOSTKEY`.

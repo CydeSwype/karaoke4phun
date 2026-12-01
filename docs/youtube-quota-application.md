@@ -6,7 +6,7 @@ privacy and terms pages at the final domain before you submit.
 
 ## Before you submit
 
-- [ ] `/privacy` and `/terms` are live at `https://karaokefun.app` (or, for now, `https://karaoke.iandmiller.com`)
+- [ ] `/privacy` and `/terms` are live at `https://karaokefun.app` (see "Moving to a new domain" in DEPLOY.md)
 - [ ] `hello@karaokefun.app` receives mail (it's the contact address in both pages), or change it in both
 - [ ] Confirm web server logs on the host really rotate out within 14 days (the privacy policy says so); change the
       number in `public/privacy.html` if not

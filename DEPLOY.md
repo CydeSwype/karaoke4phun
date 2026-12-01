@@ -1,7 +1,7 @@
 # Deploying karaokefun
 
 Runs as one Node process (Express + Socket.IO) behind nginx on the same Hetzner/CloudPanel server as iandmiller.com,
-at its own subdomain, e.g. `https://karaoke.iandmiller.com`. After the one-time setup below, **merging to `main`
+at `https://karaokefun.app` (it started at `https://karaoke.iandmiller.com`, which now redirects there). After the one-time setup below, **merging to `main`
 tests and deploys automatically** (`.github/workflows/deploy.yml`).
 
 HTTPS matters here: it lets phones reach the party from anywhere (not just the home Wi-Fi) and unlocks the
@@ -34,7 +34,7 @@ Steps 1 to 3 and 6 need your accounts (Cloudflare, CloudPanel, Hetzner console f
 1. **DNS (Cloudflare):** add an `A` record, `karaoke` pointing at the server's IP. Either proxy mode works, but if it
    is proxied (orange cloud) also do the real-IP step in the nginx snippet or the rate limits will see every
    visitor as Cloudflare.
-2. **CloudPanel site:** create a *Reverse Proxy* site for `karaoke.iandmiller.com` with proxy URL
+2. **CloudPanel site:** create a *Reverse Proxy* site for `karaokefun.app` with proxy URL
    `http://127.0.0.1:3000`, and issue its Let's Encrypt certificate. Note the site user CloudPanel creates
    (`SITEUSER` below). In the site's *Vhost* editor, use `deploy/nginx-vhost.conf` for the `location /` block. The
    WebSocket upgrade headers are required or phones will not connect.
@@ -46,7 +46,7 @@ Steps 1 to 3 and 6 need your accounts (Cloudflare, CloudPanel, Hetzner console f
    mkdir -p ~/karaoke4phun/data
    cat > ~/karaoke4phun/.env <<'EOF'
    PORT=3000
-   PUBLIC_URL=https://karaoke.iandmiller.com
+   PUBLIC_URL=https://karaokefun.app
    TRUST_PROXY=1
    YOUTUBE_API_KEY=...
    EOF
@@ -68,9 +68,32 @@ Steps 1 to 3 and 6 need your accounts (Cloudflare, CloudPanel, Hetzner console f
    - Secrets: `DEPLOY_SSH_KEY` (the private key from step 3) and `DEPLOY_KNOWN_HOSTS`
      (output of `ssh-keyscan -t ed25519 <server ip>`).
    - Variables: `DEPLOY_HOST` (server IP), `DEPLOY_USER` (the deploy user from step 3),
-     `DEPLOY_PATH` (e.g. `/home/SITEUSER/karaoke4phun`), `DEPLOY_URL` (`https://karaoke.iandmiller.com`).
+     `DEPLOY_PATH` (e.g. `/home/SITEUSER/karaoke4phun`), `DEPLOY_URL` (`https://karaokefun.app`).
 
 Then merge to `main` (or run the workflow manually) and open the URL.
+
+## Moving to a new domain
+
+`deploy/move-domain.sh` moves the app to a new domain on the same server and turns the old address into a
+permanent redirect (every path, so old QR codes, installed phone apps and the Cast receiver keep working). The app,
+its site user and its folder stay where they are.
+
+1. **DNS:** point the new domain's `A` record (and `www`, optionally) at the server's IP, and delete the
+   registrar's default parking records.
+2. **Run the script as root** (Hetzner Cloud Console). Defaults: `NEW_DOMAIN=karaokefun.app`,
+   `OLD_DOMAIN=karaoke.iandmiller.com`.
+
+   ```bash
+   curl -sLO https://raw.githubusercontent.com/CydeSwype/karaoke4phun/main/deploy/move-domain.sh
+   bash move-domain.sh
+   ```
+
+   It creates a CloudPanel reverse-proxy site for the new domain (site user `karaokefun`, nginx only), issues the
+   certificate, adds the WebSocket headers, swaps the old site's `proxy_pass` for a `return 301`, sets `PUBLIC_URL`
+   and restarts the app (ending any party in progress). Vhost backups go to `/root/karaokefun-backups/`.
+3. **GitHub:** set the `DEPLOY_URL` variable to the new address. (The deploy check follows redirects, so a
+   deploy still passes before you do.)
+4. **Google Cast:** in the Cast SDK Developer Console, change the receiver URL to `https://<new domain>/cast`.
 
 ## Checking on it
 
@@ -92,7 +115,7 @@ use search quota. If you run out regularly, request a higher quota in Google Clo
 ## Manual deploy (fallback)
 
 ```bash
-DEPLOY_HOST=... DEPLOY_USER=... DEPLOY_PATH=... DEPLOY_URL=https://karaoke.iandmiller.com \
+DEPLOY_HOST=... DEPLOY_USER=... DEPLOY_PATH=... DEPLOY_URL=https://karaokefun.app \
 DEPLOY_KEY=~/path/to/private_key ./scripts/deploy.sh
 ```
 
