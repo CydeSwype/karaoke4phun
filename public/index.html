@@ -8,15 +8,16 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="karaoke4phun">
+  <meta name="apple-mobile-web-app-title" content="karaokefun">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <title>karaoke4phun</title>
+  <title>karaokefun</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/styles.css">
   <style>
-    body { display: grid; place-items: center; min-height: 100dvh; padding: 24px 16px; text-align: center;
+    body { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: center; min-height: 100dvh; padding: 24px 16px; text-align: center;
       background: radial-gradient(60% 50% at 30% 20%, rgba(255,79,139,.2), transparent 70%), var(--bg); }
+    main { width: 100%; max-width: 680px; }
     h1 { font-size: clamp(44px, 10vw, 88px); margin: 0 0 8px; }
     .cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); max-width: 640px; margin: 32px auto 0; }
     .card { background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; display: grid; gap: 12px; }
@@ -30,7 +31,7 @@
 </head>
 <body>
   <main>
-    <h1 class="logo">karaoke<b>4</b>phun</h1>
+    <h1 class="logo">karaoke<b>fun</b></h1>
     <p class="dim">Karaoke night with YouTube, a TV, and everyone's phones.</p>
     <div class="cards">
       <div class="card">
@@ -49,7 +50,7 @@
       </div>
     </div>
     <footer class="faint" style="margin-top:40px;font-size:13px;line-height:1.7">
-      Song search and videos powered by YouTube. By using karaoke4phun you agree to the
+      Song search and videos powered by YouTube. By using karaokefun you agree to the
       <a class="faint" href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>.<br>
       <a class="faint" href="/privacy">Privacy Policy</a> · <a class="faint" href="/terms">Terms of Service</a>
     </footer>

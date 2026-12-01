@@ -249,7 +249,7 @@ setInterval(() => {
 
 await loadCache();
 server.listen(PORT, () => {
-  console.log(`\n🎤 karaoke4phun running`);
+  console.log(`\n🎤 karaokefun running`);
   console.log(`   TV screen:  http://localhost:${PORT}/host`);
   console.log(`   Phones join at ${publicBaseUrl()} (shown as a QR code on the TV)`);
   if (!hasApiKey()) console.log('   ⚠ No YOUTUBE_API_KEY set — search is off; people can still paste YouTube links.');

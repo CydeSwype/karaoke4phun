@@ -45,7 +45,7 @@ const Install = (() => {
     const show = offered && (isIOS || isAndroid) && !standalone() && !dismissed();
     box.classList.toggle('hidden', !show);
     if (!show) return;
-    $('#install-text').textContent = showingSteps ? steps() : 'Add karaoke4phun to your home screen to jump back in next time.';
+    $('#install-text').textContent = showingSteps ? steps() : 'Add karaokefun to your home screen to jump back in next time.';
     const btn = $('#install-go');
     btn.textContent = deferred ? 'Install' : 'Show me how';
     btn.classList.toggle('hidden', showingSteps);

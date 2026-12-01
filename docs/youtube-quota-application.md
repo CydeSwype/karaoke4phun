@@ -6,8 +6,8 @@ privacy and terms pages at the final domain before you submit.
 
 ## Before you submit
 
-- [ ] `/privacy` and `/terms` are live at `https://karaokefunn.app` (or, for now, `https://karaoke.iandmiller.com`)
-- [ ] `hello@karaokefunn.app` receives mail (it's the contact address in both pages), or change it in both
+- [ ] `/privacy` and `/terms` are live at `https://karaokefun.app` (or, for now, `https://karaoke.iandmiller.com`)
+- [ ] `hello@karaokefun.app` receives mail (it's the contact address in both pages), or change it in both
 - [ ] Confirm web server logs on the host really rotate out within 14 days (the privacy policy says so); change the
       number in `public/privacy.html` if not
 - [ ] Google Cloud project number in hand (Cloud Console → dashboard → "Project info" card; digits, not the project ID)
@@ -24,7 +24,7 @@ privacy and terms pages at the final domain before you submit.
 | Applying as | As an individual user |
 | Full legal name | *(your name)* |
 | Organization legal name | *(your name; there's no company)* |
-| Primary website | https://karaokefunn.app |
+| Primary website | https://karaokefun.app |
 | Address | *(your mailing address)* |
 | Organization size / type | Independent Developer/Sole Proprietor |
 | Primary contact | *(your name and email)* |
@@ -34,7 +34,7 @@ privacy and terms pages at the final domain before you submit.
 
 **Describe your organization's work as it relates to YouTube**
 
-> I'm an independent developer. I built karaoke4phun, a free web app for running karaoke at home parties. The
+> I'm an independent developer. I built karaokefun, a free web app for running karaoke at home parties. The
 > computer connected to the TV opens the app, guests scan a QR code with their phones, search YouTube for karaoke
 > videos, and add them to a shared queue. The TV plays each video in the official YouTube embedded player (IFrame
 > Player API), unmodified, with YouTube's own ads and controls. The app only reads public video search results; it never
@@ -52,17 +52,17 @@ privacy and terms pages at the final domain before you submit.
 
 | Field | Answer |
 |---|---|
-| API client name | karaoke4phun |
+| API client name | karaokefun |
 | Name contains "YouTube" | No |
-| Primary access URL | https://karaokefunn.app |
-| Privacy policy URL | https://karaokefunn.app/privacy |
-| Terms of service URL | https://karaokefunn.app/terms |
+| Primary access URL | https://karaokefun.app |
+| Privacy policy URL | https://karaokefun.app/privacy |
+| Terms of service URL | https://karaokefun.app/terms |
 | Publicly accessible | Yes. No login: anyone can open the site |
 | Special access instructions | See below |
 
 **Special instructions for access**
 
-> No account needed. On a computer, open https://karaokefunn.app/host and click "Start the party". Scan the QR code
+> No account needed. On a computer, open https://karaokefun.app/host and click "Start the party". Scan the QR code
 > with a phone (or open the join link in a second window) and use "Add a song" to search. Search calls
 > search.list and videos.list. Queued songs play on the /host page in the YouTube embedded player.
 
@@ -81,7 +81,7 @@ privacy and terms pages at the final domain before you submit.
 
 **Detailed justification**
 
-> karaoke4phun is a free party app. Each guest searches for songs from their phone, and each search makes one
+> karaokefun is a free party app. Each guest searches for songs from their phone, and each search makes one
 > search.list call (100 units) plus one videos.list call (1 unit) to show durations, so 101 units per search.
 >
 > We already keep usage low. Results are cached on our server for 7 days (never more than 30) and shared by all
@@ -103,7 +103,7 @@ Take these from the live site after deploying, not from localhost:
    Policy link, what's stored on the device, and deletion and retention).
 2. **Homepage screenshot:** `/`, showing the footer with "Song search and videos powered by YouTube", the YouTube
    Terms link, and the Privacy Policy and Terms links.
-3. **Terms of service:** `/terms` as a screenshot or saved PDF (it includes "By using karaoke4phun, you are agreeing
+3. **Terms of service:** `/terms` as a screenshot or saved PDF (it includes "By using karaokefun, you are agreeing
    to be bound by the YouTube Terms of Service").
 4. **Player / embed screenshots:** the TV screen (`/host`) playing a video in the YouTube player, and the phone search
    results with the "Search by YouTube · YouTube Terms · Privacy" line below them.

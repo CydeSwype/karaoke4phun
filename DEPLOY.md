@@ -1,4 +1,4 @@
-# Deploying karaoke4phun
+# Deploying karaokefun
 
 Runs as one Node process (Express + Socket.IO) behind nginx on the same Hetzner/CloudPanel server as iandmiller.com,
 at its own subdomain, e.g. `https://karaoke.iandmiller.com`. After the one-time setup below, **merging to `main`
