@@ -206,9 +206,9 @@ function renderResults() {
       const added = !replacing && addedIds.has(v.videoId);
       const meta = [v.channel, fmtDuration(v.duration)].filter(Boolean).join(' · ');
       return `
-        <li>
-          <img class="thumb" src="${esc(v.thumbnail)}" alt="Preview" loading="lazy" data-preview="${i}">
-          <div><div class="r-title clamp" data-preview="${i}">${esc(v.title)}</div><div class="r-meta">${esc(meta)} · <span class="dim">tap to preview</span></div></div>
+        <li data-preview="${i}">
+          <img class="thumb" src="${esc(v.thumbnail)}" alt="Preview" loading="lazy">
+          <div><div class="r-title clamp">${esc(v.title)}</div><div class="r-meta">${esc(meta)} · <span class="dim">tap to preview</span></div></div>
           <button class="btn small add${added ? ' added' : ''}" data-add="${i}">${added ? 'Added' : label}</button>
         </li>`;
     })
@@ -302,12 +302,16 @@ async function addVideo(video) {
 }
 
 $('#results').addEventListener('click', async (ev) => {
-  const prev = ev.target.closest('[data-preview]');
-  if (prev) return openPreview(lastResults[Number(prev.dataset.preview)], replacing ? 'Use this version' : 'Add to queue');
   const btn = ev.target.closest('[data-add]');
-  if (!btn || btn.disabled) return;
-  btn.disabled = true;
-  if (!(await addVideo(lastResults[Number(btn.dataset.add)]))) btn.disabled = false;
+  if (btn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    if (!(await addVideo(lastResults[Number(btn.dataset.add)]))) btn.disabled = false;
+    return;
+  }
+  // anywhere else on the row opens the preview
+  const row = ev.target.closest('[data-preview]');
+  if (row) openPreview(lastResults[Number(row.dataset.preview)], replacing ? 'Use this version' : 'Add to queue');
 });
 
 // ---- replacing a queued song's version ---------------------------------------------

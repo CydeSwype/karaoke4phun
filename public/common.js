@@ -54,3 +54,7 @@ const store = {
     try { localStorage.setItem(`k4p:${key}`, value); } catch { /* private mode */ }
   },
 };
+
+// Keep the phone pages fixed like an app: iOS Safari ignores user-scalable=no, so block pinch-zoom here too.
+['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault()));
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
