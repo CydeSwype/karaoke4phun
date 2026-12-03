@@ -124,8 +124,8 @@ select {
 .actions button { background: var(--bg-raised); border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 600; }
 .actions button.danger { color: var(--danger); }
 .actions button:disabled { opacity: .35; }
-.results .thumb { cursor: pointer; }
-.results .r-title { cursor: pointer; }
+.results li { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.results li:active { background: rgba(255, 255, 255, 0.04); }
 
 /* ---- preview sheet ---- */
 .sheet { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .6); display: flex; align-items: flex-end; justify-content: center; }

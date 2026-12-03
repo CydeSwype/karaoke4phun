@@ -1,0 +1,42 @@
+<html><body style="margin:0;background:#fff"><svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+<text x="800" y="50" text-anchor="middle" font-size="34" font-weight="700">karaokefun: architecture (https://karaokefun.app)</text>
+<text x="800" y="82" text-anchor="middle" font-size="18" fill="#555">Only public YouTube data is used. No Google sign-in (no OAuth). The video plays in YouTube's own embedded player.</text>
+<!-- clients -->
+<rect x="40" y="150" width="340" height="150" rx="12" fill="#eef4ff" stroke="#3b6fd8" stroke-width="2"/>
+<text x="210" y="190" text-anchor="middle" font-size="24" font-weight="700">Guest phones (browser)</text>
+<text x="210" y="225" text-anchor="middle" font-size="18">Search for a song, paste a link,</text><text x="210" y="250" text-anchor="middle" font-size="18">queue songs, see the queue</text>
+<rect x="40" y="380" width="340" height="150" rx="12" fill="#eef4ff" stroke="#3b6fd8" stroke-width="2"/>
+<text x="210" y="420" text-anchor="middle" font-size="24" font-weight="700">TV screen (/host, /cast)</text>
+<text x="210" y="455" text-anchor="middle" font-size="18">Shows queue and QR code, plays</text><text x="210" y="480" text-anchor="middle" font-size="18">each video with sound</text>
+<rect x="40" y="610" width="340" height="120" rx="12" fill="#eef4ff" stroke="#3b6fd8" stroke-width="2"/>
+<text x="210" y="650" text-anchor="middle" font-size="24" font-weight="700">Audience screen (/a/CODE)</text>
+<text x="210" y="685" text-anchor="middle" font-size="18">Same video, muted, synced</text>
+<!-- server -->
+<rect x="560" y="130" width="500" height="640" rx="14" fill="#f3f3f3" stroke="#555" stroke-width="2"/>
+<text x="810" y="170" text-anchor="middle" font-size="26" font-weight="700">karaokefun server</text>
+<text x="810" y="198" text-anchor="middle" font-size="16" fill="#555">Node.js + Express + Socket.IO behind nginx (HTTPS)</text>
+<rect x="590" y="225" width="440" height="100" rx="8" fill="#fff" stroke="#888"/><text x="810" y="258" text-anchor="middle" font-size="20" font-weight="700">Party rooms (in memory only)</text><text x="810" y="288" text-anchor="middle" font-size="16">Queue, singer rotation, display names</text><text x="810" y="310" text-anchor="middle" font-size="16">Gone when the party ends or the server restarts</text>
+<rect x="590" y="345" width="440" height="120" rx="8" fill="#fff" stroke="#888"/><text x="810" y="378" text-anchor="middle" font-size="20" font-weight="700">Search API (/api/search)</text><text x="810" y="408" text-anchor="middle" font-size="16">Rate limit: 30 searches/min per IP</text><text x="810" y="430" text-anchor="middle" font-size="16">Checks the shared cache first, then calls YouTube</text><text x="810" y="452" text-anchor="middle" font-size="16">(search.list, then videos.list for durations)</text>
+<rect x="590" y="485" width="440" height="80" rx="8" fill="#fff" stroke="#888"/><text x="810" y="518" text-anchor="middle" font-size="20" font-weight="700">Search cache (disk)</text><text x="810" y="546" text-anchor="middle" font-size="16">Keyed by search words only. Kept 7 days, never over 30</text>
+<rect x="590" y="585" width="440" height="70" rx="8" fill="#fff" stroke="#888"/><text x="810" y="615" text-anchor="middle" font-size="20" font-weight="700">Paste-a-link lookup</text><text x="810" y="640" text-anchor="middle" font-size="16">Uses YouTube oEmbed. No API quota</text>
+<rect x="590" y="675" width="440" height="75" rx="8" fill="#fff" stroke="#888"/><text x="810" y="705" text-anchor="middle" font-size="20" font-weight="700">Anonymous usage stats</text><text x="810" y="730" text-anchor="middle" font-size="16">Counts and one-way hashes only. Kept 13 months</text>
+<!-- google -->
+<rect x="1240" y="150" width="320" height="230" rx="12" fill="#fff4e5" stroke="#e08a00" stroke-width="2"/>
+<text x="1400" y="190" text-anchor="middle" font-size="24" font-weight="700">YouTube Data API v3</text>
+<text x="1400" y="225" text-anchor="middle" font-size="18">search.list (100 units)</text><text x="1400" y="252" text-anchor="middle" font-size="18">videos.list (1 unit)</text><text x="1400" y="285" text-anchor="middle" font-size="16" fill="#555">Public API key. Read-only.</text><text x="1400" y="308" text-anchor="middle" font-size="16" fill="#555">No user accounts or private data.</text>
+<rect x="1240" y="440" width="320" height="130" rx="12" fill="#fff4e5" stroke="#e08a00" stroke-width="2"/>
+<text x="1400" y="480" text-anchor="middle" font-size="24" font-weight="700">YouTube oEmbed</text><text x="1400" y="515" text-anchor="middle" font-size="18">Title lookup for pasted links</text>
+<rect x="1240" y="630" width="320" height="140" rx="12" fill="#fff4e5" stroke="#e08a00" stroke-width="2"/>
+<text x="1400" y="670" text-anchor="middle" font-size="22" font-weight="700">YouTube embedded player</text><text x="1400" y="702" text-anchor="middle" font-size="17">IFrame Player API, unmodified,</text><text x="1400" y="726" text-anchor="middle" font-size="17">YouTube's own ads and controls</text>
+<!-- arrows -->
+<g stroke="#333" stroke-width="2.5" fill="none" marker-end="url(#a)">
+<path d="M380,225 L588,260" marker-start="url(#a)"/><path d="M588,540 L382,470"/><path d="M588,690 L382,670"/>
+<path d="M1030,400 L1238,260"/><path d="M1030,620 L1238,505"/>
+
+</g>
+<text x="470" y="215" font-size="15" text-anchor="middle">websocket + HTTPS</text>
+<text x="1135" y="320" font-size="15" text-anchor="middle">server-side requests</text>
+<path d="M382,500 L470,500 L470,815 L1400,815 L1400,772" stroke="#333" stroke-width="2.5" fill="none" stroke-dasharray="8 6" marker-end="url(#a)"/>
+<text x="800" y="845" font-size="16" text-anchor="middle">Dashed: TV loads the video directly from YouTube (browser to YouTube, not through our server)</text>
+</svg></body></html>
