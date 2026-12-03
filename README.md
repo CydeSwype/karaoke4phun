@@ -105,6 +105,8 @@ The free quota is 10,000 units a day and a search costs about 101, so roughly 10
 server/index.js    Express + Socket.IO: rooms, search API, QR codes
 server/room.js     Queue and fair singer rotation (unit-tested)
 server/youtube.js  YouTube search with on-disk cache; link parsing; oEmbed lookup
+server/stats.js    Anonymous usage stats (parties, joiners, durations) saved to data/stats.json
+server/admin*.js   Owner-only /admin page (password login), with the page itself in server/admin/
 public/host.*      TV screen with the YouTube IFrame player (also the Cast receiver at /cast)
 public/cast-sender.js  Cast button: sends the party to a Google TV
 public/remote.*    Phone remote (host tools when opened from the host QR code)
@@ -114,6 +116,8 @@ public/index.html  Landing page
 ```
 
 The host link carries a secret key (`#host=…`). The phone remembers it and removes it from the address bar. Anyone with that link has host powers, so don't share the host QR code.
+
+Set `ADMIN_PASSWORD` to turn on the admin page at `/admin`: live parties and phones, YouTube quota used today, and a history view for spotting growth or abuse. Stats are counts and one-way hashes only (no names, songs or raw IP addresses).
 
 Parties live in memory. If the server restarts, the TV gets the same party code back and phones reconnect, but the queue starts empty.
 

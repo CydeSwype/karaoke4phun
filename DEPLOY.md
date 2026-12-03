@@ -95,6 +95,29 @@ its site user and its folder stay where they are.
    deploy still passes before you do.)
 4. **Google Cast:** in the Cast SDK Developer Console, change the receiver URL to `https://<new domain>/cast`.
 
+## Admin page
+
+`https://karaokefun.app/admin` shows live parties (phones connected, how long each has run, queue sizes), today's
+YouTube quota use and blocked requests, plus a history view (parties and people per day, party length, growth versus
+the previous period, new and returning TVs, parties per network address). It is off until you set the
+`ADMIN_PASSWORD` GitHub secret, and signing in is rate-limited.
+
+To set or change the password, update the secret and deploy (push to `main`, or re-run the workflow). Each deploy
+writes it into the server's `.env` over SSH, keeping the other lines and mode 600, then restarts the app. It must be
+16+ characters of letters, digits and `_ . ~ + / = -`; otherwise the deploy stops with a message. Changing it signs
+every browser out.
+
+```bash
+openssl rand -hex 16                                  # make one, save it in your password manager
+gh secret set ADMIN_PASSWORD --repo CydeSwype/karaoke4phun   # paste it when prompted
+```
+
+GitHub can't show a secret again after you save it, so keep your own copy. If the secret is unset, deploys leave the
+server's `.env` as it is (so a password set by hand there keeps working).
+
+Stats are written to `data/stats.json` next to the search cache (one-way hashes and counts only, kept 400 days), so
+they survive deploys. Back that file up if you care about long-term history.
+
 ## Checking on it
 
 ```bash

@@ -29,9 +29,10 @@ export function createLimiter({ windowMs, max }) {
 }
 
 /** Express middleware that answers 429 once a client goes over the limit. */
-export function limitRequests(limiter) {
+export function limitRequests(limiter, onBlock) {
   return (req, res, next) => {
     if (limiter.hit(req.ip)) return next();
+    onBlock?.();
     res.status(429).json({ error: 'Too many requests, slow down a little' });
   };
 }

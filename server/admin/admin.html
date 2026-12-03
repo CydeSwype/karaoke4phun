@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>karaokefun admin</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    body { min-height: 100dvh; }
+    .wrap { max-width: 1000px; margin: 0 auto; padding: 16px 16px 64px; }
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+    header .logo { font-size: 22px; margin-right: auto; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-faint); display: inline-block; margin-right: 6px; transition: background var(--dur) var(--ease); }
+    .dot.on { background: var(--ok); }
+    .status { font-size: 13px; color: var(--text-dim); }
+    header form { margin: 0; }
+    .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--bg-raised); width: fit-content; margin-bottom: 16px; }
+    .tab { border: 0; background: none; padding: 8px 18px; border-radius: 9px; font-weight: 600; color: var(--text-dim); transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
+    .tab.active { background: var(--bg); color: var(--text); }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; }
+    .card { background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+    .card .n { font: 800 28px var(--font-display); line-height: 1.1; }
+    .card .l { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+    .card .d { font-size: 12px; margin-top: 4px; color: var(--text-faint); }
+    .up { color: var(--ok) !important; } .down { color: var(--danger) !important; }
+    h2 { font: 700 13px var(--font); text-transform: uppercase; letter-spacing: .1em; color: var(--text-faint); margin: 24px 0 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    th { color: var(--text-faint); font-weight: 600; font-size: 12px; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .scroll { overflow-x: auto; }
+    .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--line); color: var(--text-dim); }
+    .pill.ok { background: rgba(74, 222, 128, .15); color: var(--ok); }
+    .pill.warn { background: rgba(255, 181, 71, .15); color: var(--accent-2); }
+    .range { display: flex; gap: 6px; margin-bottom: 14px; }
+    .range button { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 5px 14px; font-size: 13px; color: var(--text-dim); transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
+    .range button.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+    .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+    .chart { background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+    .chart h3 { margin: 0 0 8px; font-size: 13px; color: var(--text-dim); font-weight: 600; }
+    .chart svg { width: 100%; height: auto; display: block; }
+    .empty { color: var(--text-faint); padding: 16px 0; font-size: 14px; }
+    .bar { height: 6px; border-radius: 6px; background: var(--bg-sunken); overflow: hidden; margin-top: 6px; }
+    .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width var(--dur-slow) var(--ease); }
+    .note { font-size: 12px; color: var(--text-faint); margin-top: 6px; }
+    .panel { animation: fade-in var(--dur) var(--ease); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="logo">karaoke<b>fun</b> admin</span>
+      <span class="status"><span class="dot" id="dot"></span><span id="status">Connecting…</span></span>
+      <form method="post" action="/admin/logout"><button class="btn ghost small">Sign out</button></form>
+    </header>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="live" role="tab">Live</button>
+      <button class="tab" data-tab="history" role="tab">History</button>
+    </div>
+
+    <section id="tab-live" class="panel">
+      <div class="cards" id="live-cards"></div>
+      <h2>Parties running now</h2>
+      <div class="scroll"><table id="live-rooms"></table></div>
+      <p class="note" id="live-note"></p>
+    </section>
+
+    <section id="tab-history" class="panel" hidden>
+      <div class="range" id="range"></div>
+      <div class="cards" id="hist-cards"></div>
+      <div class="charts" id="charts"></div>
+      <h2>Recent parties</h2>
+      <div class="scroll"><table id="recent"></table></div>
+      <h2>Parties per network address</h2>
+      <div id="addresses"></div>
+      <h2>By day</h2>
+      <div class="scroll"><table id="daily"></table></div>
+      <p class="note">Days are in your browser's timezone. "Active" parties had at least one phone join; the rest are usually a TV someone opened and left. Addresses and hosts are shown as short one-way hashes.</p>
+    </section>
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/admin/admin.js"></script>
+</body>
+</html>
