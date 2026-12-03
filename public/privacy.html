@@ -15,7 +15,7 @@
   <main class="legal">
     <a class="logo home" href="/">karaoke<b>fun</b></a>
     <h1>Privacy Policy</h1>
-    <p class="faint">Last updated November 30, 2026</p>
+    <p class="faint">Last updated December 2, 2026</p>
 
     <p>karaokefun ("we", "the service") lets a group run a karaoke party with a TV and their phones, using karaoke
       videos from YouTube. There are no accounts. This page explains what we collect, why, who else is involved, and how
@@ -44,9 +44,14 @@
         words only, not by who searched.</li>
       <li><strong>Technical data:</strong> your IP address, used briefly in memory to enforce rate limits, and in our web
         server's standard access logs (IP address, time, page requested, browser type).</li>
+      <li><strong>Anonymous usage statistics</strong> so we can see how much the service is used and catch abuse. For
+        each party: when it started and was last active, how many different phones joined, the most connected at once,
+        and how many songs were queued and played. We also keep short one-way hashes (which we can't turn back into the
+        original) of the host's device key and of the network address that started the party, to tell parties apart and
+        spot repeated abuse. These statistics contain no names, song titles, raw IP addresses or device IDs.</li>
     </ul>
     <p>We do not collect email addresses, phone numbers, contacts, location, or payment details. We do not use
-      analytics or advertising trackers of our own, and we do not sell or share your information for advertising.</p>
+      third-party analytics or advertising trackers, and we do not sell or share your information for advertising.</p>
 
     <h2>Information stored on your device</h2>
     <p>The app stores a few values in your browser's local storage so it works when you come back: your display name, a
@@ -60,6 +65,7 @@
     <ul>
       <li><strong>Parties, names and queues</strong> are held only in our server's memory and are gone when the party
         ends or the server restarts. We never write them to disk.</li>
+      <li><strong>Anonymous usage statistics</strong> (described above) are kept for up to 13 months, then deleted.</li>
       <li><strong>Cached YouTube search results</strong> are deleted after 7 days, and in any case within 30 days.</li>
       <li><strong>Rate-limit counters</strong> reset within an hour. <strong>Web server logs</strong> are kept for up to
         14 days for security and troubleshooting, then deleted.</li>

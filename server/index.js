@@ -6,7 +6,9 @@ import { Server } from 'socket.io';
 import QRCode from 'qrcode';
 import { Room, makeRoomCode, isHostKey } from './room.js';
 import { createLimiter, limitRequests } from './ratelimit.js';
-import { search, lookup, parseVideoId, loadCache, hasApiKey } from './youtube.js';
+import { search, lookup, parseVideoId, loadCache, hasApiKey, setApiCallHook } from './youtube.js';
+import { Stats } from './stats.js';
+import { mountAdmin } from './admin.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOM_IDLE_MS = 12 * 60 * 60 * 1000;
@@ -30,6 +32,16 @@ function clientIp(socket) {
   return socket.handshake.address;
 }
 const rooms = new Map();
+const stats = new Stats();
+setApiCallHook((endpoint) => stats.count(endpoint === 'search' ? 'apiSearches' : 'apiLookups'));
+
+// Who is connected to which party right now: socket id -> { code, role }.
+const presence = new Map();
+const connected = (code) => {
+  const n = { tv: 0, remotes: 0, audience: 0 };
+  for (const p of presence.values()) if (p.code === code) n[p.role === 'tv' ? 'tv' : p.role === 'remote' ? 'remotes' : 'audience'] += 1;
+  return n;
+};
 const app = express();
 // Behind nginx, trust its X-Forwarded-* headers so limits apply per real visitor, not per proxy.
 const TRUST_PROXY = process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY : false;
@@ -50,16 +62,17 @@ app.get('/cast', (_req, res) => res.sendFile(path.resolve('public/host.html')));
 
 app.get('/api/config', (_req, res) => res.json({ baseUrl: publicBaseUrl(), searchEnabled: hasApiKey() }));
 
-app.get('/api/qr', limitRequests(qrLimiter), async (req, res) => {
+app.get('/api/qr', limitRequests(qrLimiter, () => stats.count('rateLimited')), async (req, res) => {
   const url = String(req.query.url ?? '').slice(0, 300);
   if (!/^https?:\/\//.test(url)) return res.status(400).end();
   const svg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
   res.type('image/svg+xml').set('Cache-Control', 'max-age=3600').send(svg);
 });
 
-app.get('/api/search', limitRequests(searchLimiter), async (req, res) => {
+app.get('/api/search', limitRequests(searchLimiter, () => stats.count('rateLimited')), async (req, res) => {
   const q = String(req.query.q ?? '').trim().slice(0, 150);
   if (!q) return res.json({ results: [] });
+  stats.count('searches');
   try {
     const id = parseVideoId(q);
     const results = id ? [await lookup(id)] : await search(q, { karaoke: req.query.karaoke !== '0' });
@@ -73,6 +86,50 @@ app.get('/api/search', limitRequests(searchLimiter), async (req, res) => {
 
 function broadcast(room) {
   io.to(room.code).emit('room:state', room.snapshot());
+  noteActivity(room);
+}
+
+const songsPlayed = (room) => [...room.singers.values()].reduce((n, s) => n + s.sung, 0);
+function noteActivity(room) {
+  stats.sync(room.code, { songsPlayed: songsPlayed(room), remotesNow: connected(room.code).remotes });
+}
+
+/** Everything the admin page shows live. */
+function getLive(tzMinutes) {
+  const now = Date.now();
+  const list = [...rooms.values()].map((r) => {
+    const rec = stats.live.get(r.code);
+    const c = connected(r.code);
+    return {
+      code: r.code,
+      startedAt: rec?.startedAt ?? now,
+      minutes: ((rec?.lastActivityAt ?? now) - (rec?.startedAt ?? now)) / 60_000,
+      idleMinutes: (now - r.lastActivity) / 60_000,
+      tvOnline: c.tv > 0,
+      remotesNow: c.remotes,
+      audienceNow: c.audience,
+      peakRemotes: rec?.peakRemotes ?? 0,
+      joiners: rec?.joiners ?? 0,
+      songsAdded: rec?.songsAdded ?? 0,
+      songsPlayed: songsPlayed(r),
+      queued: r.upcoming().length,
+      singing: Boolean(r.nowPlaying),
+      host: rec ? rec.hostHash.slice(0, 6) : '',
+      address: rec ? rec.ipHash.slice(0, 6) : '',
+    };
+  }).sort((a, b) => a.idleMinutes - b.idleMinutes);
+  return {
+    now,
+    rooms: list,
+    totals: {
+      rooms: list.length,
+      tvsOnline: list.filter((r) => r.tvOnline).length,
+      phonesNow: list.reduce((n, r) => n + r.remotesNow, 0),
+      audienceNow: list.reduce((n, r) => n + r.audienceNow, 0),
+      socketsOpen: io.engine.clientsCount,
+    },
+    today: stats.today(tzMinutes),
+  };
 }
 
 /** Wraps a socket handler so thrown errors go back to the caller instead of crashing. */
@@ -111,13 +168,18 @@ io.on('connection', (socket) => {
     if (strict && existing && existing.hostKey !== hostKey) throw new Error(`Party ${wanted} is already running on another TV. Pick a different code.`);
     if (existing && existing.hostKey === hostKey) room = existing;
     else {
-      if (rooms.size >= MAX_ROOMS || !newRoomLimiter.hit(clientIp(socket))) throw new Error('Too many new parties right now. Try again in a bit.');
+      if (rooms.size >= MAX_ROOMS || !newRoomLimiter.hit(clientIp(socket))) {
+        stats.count('partiesBlocked');
+        throw new Error('Too many new parties right now. Try again in a bit.');
+      }
       room = !existing && /^[A-Z]{4}$/.test(wanted) && isHostKey(hostKey) ? new Room(wanted, hostKey) : new Room(makeRoomCode(new Set(rooms.keys())));
+      stats.startParty({ code: room.code, hostKey: room.hostKey, ip: clientIp(socket) });
     }
     rooms.set(room.code, room);
     // Switching parties: stop getting the old party's updates.
     for (const r of socket.rooms) if (r !== socket.id) socket.leave(r);
     role = 'tv';
+    presence.set(socket.id, { code: room.code, role });
     isAdmin = true;
     socket.join(room.code);
     socket.join(`${room.code}:tv`);
@@ -135,6 +197,8 @@ io.on('connection', (socket) => {
     clientId = id;
     isAdmin = Boolean(hostKey) && hostKey === r.hostKey;
     const singer = room.upsertSinger(clientId, name);
+    presence.set(socket.id, { code: room.code, role });
+    stats.join(room.code, clientId);
     socket.join(room.code);
     broadcast(room);
     if (room.playback) socket.emit('player:status', room.playback);
@@ -146,6 +210,7 @@ io.on('connection', (socket) => {
     if (!r) throw new Error('No party with that code');
     room = r;
     role = 'audience';
+    presence.set(socket.id, { code: room.code, role });
     socket.join(room.code);
     socket.emit('room:state', room.snapshot());
     // age lets the audience screen work out where the video is now, not when this was reported.
@@ -164,6 +229,7 @@ io.on('connection', (socket) => {
       else singerId = r.upsertGuest(forSinger.name).id;
     }
     const entry = r.addSong(singerId, video);
+    stats.songAdded(r.code);
     const startNow = !r.nowPlaying;
     if (startNow) r.advance();
     broadcast(r);
@@ -239,19 +305,34 @@ io.on('connection', (socket) => {
       at: Date.now(),
     };
     socket.to(room.code).emit('player:status', room.playback);
+    if (room.playback.playing) noteActivity(room); // a song playing counts as the party being active
   });
+
+  socket.on('disconnect', () => presence.delete(socket.id));
 });
+
+mountAdmin({ app, io, getLive, getHistory: (opts) => stats.history(opts) });
 
 setInterval(() => {
   const cutoff = Date.now() - ROOM_IDLE_MS;
-  for (const [code, r] of rooms) if (r.lastActivity < cutoff) rooms.delete(code);
+  for (const [code, r] of rooms) if (r.lastActivity < cutoff) { rooms.delete(code); stats.endParty(code); }
 }, 10 * 60 * 1000).unref();
 
 await loadCache();
+await stats.load();
+
+// Save stats before a restart (deploys restart the app) so nothing from the last few seconds is lost.
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, async () => {
+    await stats.save().catch(() => {});
+    process.exit(0);
+  });
+}
 server.listen(PORT, () => {
   console.log(`\n🎤 karaokefun running`);
   console.log(`   TV screen:  http://localhost:${PORT}/host`);
   console.log(`   Phones join at ${publicBaseUrl()} (shown as a QR code on the TV)`);
+  if (process.env.ADMIN_PASSWORD) console.log(`   Admin:      http://localhost:${PORT}/admin`);
   if (!hasApiKey()) console.log('   ⚠ No YOUTUBE_API_KEY set — search is off; people can still paste YouTube links.');
   console.log('');
 });

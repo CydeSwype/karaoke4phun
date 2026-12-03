@@ -66,7 +66,12 @@ function parseIsoDuration(iso) {
   return d * 86400 + h * 3600 + min * 60 + s;
 }
 
+let onApiCall = () => {};
+/** Lets the stats module see each real call to YouTube (cached searches never get here). */
+export const setApiCallHook = (fn) => { onApiCall = fn; };
+
 async function api(endpoint, params) {
+  onApiCall(endpoint);
   const url = new URL(`${API}/${endpoint}`);
   for (const [k, v] of Object.entries({ ...params, key: process.env.YOUTUBE_API_KEY })) url.searchParams.set(k, v);
   const res = await fetch(url);

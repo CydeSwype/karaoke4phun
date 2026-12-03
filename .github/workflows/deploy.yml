@@ -52,4 +52,5 @@ jobs:
           DEPLOY_USER: ${{ vars.DEPLOY_USER }}
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
           DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
         run: DEPLOY_KEY="$HOME/.ssh/deploy_key" ./scripts/deploy.sh
