@@ -149,6 +149,7 @@ soundBtn.addEventListener('click', () => {
   soundBtn.textContent = muted ? '🔇 Sound off' : '🔊 Sound on';
 });
 
+Shortcuts.init([['F', 'Fullscreen']]);
 document.addEventListener('keydown', (ev) => {
   if (ev.key.toLowerCase() === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 });

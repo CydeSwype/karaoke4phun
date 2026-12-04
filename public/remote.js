@@ -370,6 +370,7 @@ function closePreview() {
 
 $('#preview-close').addEventListener('click', closePreview);
 $('#preview').addEventListener('click', (ev) => ev.target.id === 'preview' && closePreview());
+Shortcuts.init([['Esc', 'Close the video preview']]);
 document.addEventListener('keydown', (ev) => ev.key === 'Escape' && previewing && closePreview());
 $('#preview-action').addEventListener('click', async () => {
   const { video } = previewing;
