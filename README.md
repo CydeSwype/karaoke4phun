@@ -11,6 +11,7 @@ Party karaoke with a TV, everyone's phones, and YouTube's karaoke videos. Live a
 | **Audience screen** | `/a/CODE` | Any extra screen (a second TV, a projector, a laptop facing the crowd) | Shows the same video in sync, muted by default, with a scrolling ticker of who's singing now and the next three singers. Has a sound button if this screen is the only one with speakers. |
 | **Phone** | `/r/CODE` (from the QR code) | Each guest's phone | Search or paste a YouTube link, preview a video on the phone, queue songs, see the queue and your place in it, pause or skip. |
 | **Host phone** | the *host* QR code | The host's phone | Everything a phone does, plus a **Host** tab for running the party (below). |
+| **Host console** | `/console/CODE` (press **C** on the TV page, or use the button on the casting screen) | The host's laptop | The host tools in a laptop layout: now playing with controls, the queue with drag-to-reorder, adding songs for anyone, swapping versions, TV settings, singers, join QR. Keyboard shortcuts (**?**). Needs the host key, which the TV page on the same computer already has. |
 | **Google TV (Cast)** | `/cast` | A Google TV or Chromecast, started from a Cast button | The main TV screen, running on the TV itself. It starts on its own and gets the party from the device that cast it. |
 | **Landing page** | `/` | Anywhere | Links to start a TV, join a party by code, or open an audience screen. Installed phone apps open here. |
 
