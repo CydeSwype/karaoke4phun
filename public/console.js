@@ -517,37 +517,117 @@ document.addEventListener('keydown', (ev) => {
   else if (key === 'm') toggleMusic();
 });
 
-// ---- casting ------------------------------------------------------------------------------
-// The console can start a cast itself (it then owns the session and tells the TV tab to go quiet), or stop
-// one the TV tab in another tab started. The two tabs talk over a BroadcastChannel.
+// ---- screens: the singer screen and the audience screen ------------------------------------
+// The console is mission control for what's showing where. It can start the singer screen on a Chromecast or
+// a display plugged into this computer, send the audience screen to another Chromecast (through a small helper
+// window, since each browser tab can only hold one cast), see what's connected, and disconnect any of it.
+// Tabs on this computer talk over a BroadcastChannel.
 
 const castCh = 'BroadcastChannel' in window ? new BroadcastChannel('karaokefun-cast') : null;
+const screens = {
+  tv: { on: false, device: '', via: '', owner: '', playingHere: false },
+  aud: { on: false, device: '' },
+};
+let tvWindow = null; // the TV window we opened on a connected display
+let tvWatch = null;
 
-function showCastState(casting, device) {
-  const btn = $('#stop-cast');
-  btn.classList.toggle('hidden', !casting);
-  btn.textContent = device ? `Stop casting to ${device}` : 'Stop casting';
+function renderScreens() {
+  const { tv, aud } = screens;
+  const extended = Boolean(window.screen?.isExtended);
+  $('#screen-tv-status').textContent = tv.on
+    ? tv.via === 'display'
+      ? `Showing on ${tv.device} (connected display)`
+      : `Playing on ${tv.device} (Chromecast)`
+    : tv.playingHere
+      ? 'The TV tab on this computer is playing the party.'
+      : 'Not on a TV from here yet.';
+  $('#screen-tv').classList.toggle('on', tv.on);
+  $('#cast-console').classList.toggle('hidden', tv.on);
+  $('#tv-display').classList.toggle('hidden', tv.on || !extended);
+  $('#tv-stop').classList.toggle('hidden', !tv.on);
+  $('#screen-aud-status').textContent = aud.on
+    ? `Showing on ${aud.device} (Chromecast). Keep the small cast window open.`
+    : 'Not on a second screen.';
+  $('#screen-aud').classList.toggle('on', aud.on);
+  $('#aud-open').classList.toggle('hidden', aud.on);
+  $('#aud-stop').classList.toggle('hidden', !aud.on);
+}
+
+/** The singer screen changed hands: remember it and tell the TV tab (so it goes quiet or wakes up). */
+function setTv(on, device, via, owner) {
+  screens.tv = { ...screens.tv, on, device: on ? device : '', via: on ? via : '', owner: on ? owner : '' };
+  renderScreens();
+  if (owner === 'console') castCh?.postMessage({ type: 'state', casting: on, device: screens.tv.device, via, from: 'console' });
 }
 
 CastSender.init({
   party: () => (hostKey ? { code, hostKey } : null),
-  onChange: (on, device) => {
-    showCastState(on, device);
-    castCh?.postMessage({ type: 'state', casting: on, device: on ? device : '', from: 'console' });
-  },
+  onChange: (on, device) => setTv(on, device, 'cast', 'console'),
 });
+
+async function useDisplay() {
+  if (!window.getScreenDetails) return toast('This needs Chrome or Edge to find the connected display.', { error: true });
+  if (!hostKey) return toast('Open the console from the TV page on this computer first.', { error: true });
+  let details;
+  try {
+    details = await window.getScreenDetails();
+  } catch {
+    return toast('Allow “window management” in the address bar so karaokefun can find the display.', { error: true, ms: 6000 });
+  }
+  const others = details.screens.filter((s) => s !== details.currentScreen);
+  if (!others.length) return toast('No second screen found.', { error: true });
+  const target = others.find((s) => !s.isInternal) ?? others[0];
+  tvWindow = window.open(
+    `/cast#party=${code}&key=${hostKey}`,
+    'karaokefun-tv',
+    `popup=yes,left=${target.left},top=${target.top},width=${target.width},height=${target.height}`,
+  );
+  if (!tvWindow) return toast('The browser blocked the TV window. Allow pop-ups for this site and try again.', { error: true, ms: 6000 });
+  setTv(true, target.label || 'the connected display', 'display', 'console');
+  toast('Click the TV screen once to start it (sound needs a click).', { ms: 6000 });
+  clearInterval(tvWatch);
+  tvWatch = setInterval(() => tvWindow?.closed && stopTv(), 1000);
+}
+
+function stopTv() {
+  if (screens.tv.owner === 'console') {
+    clearInterval(tvWatch);
+    if (tvWindow) {
+      if (!tvWindow.closed) tvWindow.close();
+      tvWindow = null;
+      setTv(false, '', '', 'console');
+    } else CastSender.stop();
+  } else castCh?.postMessage({ type: 'stop' }); // the TV tab holds this one
+}
+
+function openAudienceCast() {
+  const win = window.open(
+    `/audience-cast?code=${encodeURIComponent(code)}${joinToken ? `#j=${joinToken}` : ''}`,
+    'karaokefun-audience-cast',
+    'popup=yes,width=440,height=360',
+  );
+  if (!win) toast('The browser blocked the cast window. Allow pop-ups for this site and try again.', { error: true, ms: 6000 });
+}
 
 if (castCh) {
   castCh.onmessage = (ev) => {
     const m = ev.data;
-    if (m?.type === 'state' && m.from === 'tv') showCastState(m.casting, m.device);
+    if (m?.type === 'state' && m.from === 'tv') {
+      screens.tv = { on: m.casting, device: m.device, via: m.via, owner: m.casting ? 'tv' : '', playingHere: Boolean(m.playingHere) };
+      renderScreens();
+    }
+    if (m?.type === 'audience') {
+      screens.aud = { on: m.on, device: m.device };
+      renderScreens();
+    }
     if (m?.type === 'stop') CastSender.stop(); // a no-op unless this tab holds the session
   };
   castCh.postMessage({ type: 'ask' });
 }
 
-$('#stop-cast').addEventListener('click', () => {
-  if (CastSender.active()) CastSender.stop();
-  else castCh?.postMessage({ type: 'stop' });
-  $('#stop-cast').classList.add('hidden');
-});
+$('#tv-display').addEventListener('click', useDisplay);
+$('#tv-stop').addEventListener('click', stopTv);
+$('#aud-open').addEventListener('click', openAudienceCast);
+$('#aud-stop').addEventListener('click', () => castCh?.postMessage({ type: 'stop-audience' }));
+window.screen?.addEventListener?.('change', renderScreens);
+renderScreens();

@@ -109,5 +109,12 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .modal h3 { margin: 14px 0 2px; }
 .modal-actions { display: flex; gap: 10px; margin-top: 14px; }
 
+
+/* Screens (mission control) */
+.screen-line { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); }
+.screen-line p { margin: 2px 0 0; font-size: 13px; }
+.screen-line.on p { color: var(--ok); }
+.screen-actions { display: flex; gap: 8px; align-items: center; flex: none; }
 #cast-console { display: none; width: 30px; height: 30px; --connected-color: var(--accent); --disconnected-color: var(--text); }
 .cast-ready #cast-console { display: block; }
+#cast-console.hidden { display: none; }

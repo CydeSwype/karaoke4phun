@@ -308,6 +308,7 @@ function start() {
 }
 $('#start-btn').addEventListener('click', () => {
   start();
+  announceCasting();
   if (RECEIVER) document.documentElement.requestFullscreen?.().catch(() => {});
 });
 
@@ -392,17 +393,24 @@ if (castChannel) {
   castChannel.onmessage = (ev) => {
     const m = ev.data;
     if (m?.type === 'stop' && casting && !castExternal) (localTv ? stopLocalTv() : CastSender.stop());
-    if (m?.type === 'ask' && casting && !castExternal) castChannel.postMessage({ type: 'state', casting, device: castDevice, from: 'tv' });
+    if (m?.type === 'ask' && !castExternal) announceCasting();
     // The host console (another tab) started a cast: go quiet like we would for our own.
-    if (m?.type === 'state' && m.from === 'console') setCasting(m.casting, m.device, true);
+    if (m?.type === 'state' && m.from === 'console') setCasting(m.casting, m.device, true, m.via);
   };
 }
 
-function setCasting(on, deviceName, external = false) {
+/** Tells the host console what this tab is doing: casting (and how), playing the party itself, or nothing. */
+function announceCasting() {
+  castChannel?.postMessage({
+    type: 'state', casting, device: castDevice, via: localTv ? 'display' : 'cast', from: 'tv', playingHere: started && !casting && !RECEIVER,
+  });
+}
+
+function setCasting(on, deviceName, external = false, via = 'cast') {
   casting = on;
   castExternal = on && external;
   castDevice = on ? deviceName : '';
-  if (!external) castChannel?.postMessage({ type: 'state', casting: on, device: castDevice, from: 'tv' });
+  if (!external) announceCasting();
   $('#casting').classList.toggle('hidden', !on);
   if (on) {
     $('#casting-device').textContent = deviceName;

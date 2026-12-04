@@ -19,8 +19,6 @@
     <span class="host-badge">HOST CONSOLE</span>
     <span class="code-pill">Party <strong id="code">····</strong></span>
     <span id="conn" class="conn faint">Connecting…</span>
-    <google-cast-launcher id="cast-console" class="cast-btn" title="Cast the party to a TV"></google-cast-launcher>
-    <button id="stop-cast"class="btn ghost small hidden" type="button">Stop casting</button>
     <span class="spacer"></span>
     <span class="faint small">Press <kbd>?</kbd> for shortcuts</span>
   </header>
@@ -86,6 +84,31 @@
 
     <!-- Right: settings and who's here -->
     <section class="col">
+      <div class="card" id="screens-card">
+        <div class="card-head"><h3>Screens</h3></div>
+        <div class="screen-line" id="screen-tv">
+          <div>
+            <strong>Singer screen</strong>
+            <p class="faint" id="screen-tv-status"></p>
+          </div>
+          <div class="screen-actions">
+            <google-cast-launcher id="cast-console" class="cast-btn" title="Cast the singer screen to a Chromecast"></google-cast-launcher>
+            <button id="tv-display" class="btn ghost small hidden" type="button">Use connected display</button>
+            <button id="tv-stop" class="btn ghost small hidden" type="button">Disconnect</button>
+          </div>
+        </div>
+        <div class="screen-line" id="screen-aud">
+          <div>
+            <strong>Audience screen</strong>
+            <p class="faint" id="screen-aud-status"></p>
+          </div>
+          <div class="screen-actions">
+            <button id="aud-open" class="btn ghost small" type="button">Cast to a Chromecast…</button>
+            <button id="aud-stop" class="btn ghost small hidden" type="button">Disconnect</button>
+          </div>
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-head"><h3>TV and party</h3></div>
         <div class="setting">

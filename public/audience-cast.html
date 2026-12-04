@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>karaokefun · Audience cast</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    body { display: grid; place-items: center; min-height: 100vh; text-align: center; padding: 20px; }
+    .box { max-width: 340px; }
+    h1 { font: 800 22px var(--font-display); margin: 0 0 6px; }
+    .cast-big { display: none; width: 64px; height: 64px; margin: 14px auto; cursor: pointer; --connected-color: var(--accent); --disconnected-color: var(--text); }
+    .cast-ready .cast-big { display: block; }
+    .cast-big.hidden { display: none; }
+    #status { margin: 8px 0 14px; }
+    #status.on { color: var(--ok); }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>Audience screen</h1>
+    <p class="dim">Cast the crowd screen (the video, who's up next, the join QR code) to a second Chromecast.</p>
+    <google-cast-launcher id="cast" class="cast-big" title="Pick a Chromecast"></google-cast-launcher>
+    <p id="nodevice" class="faint">Looking for Chromecasts on your network…</p>
+    <p id="status" class="dim"></p>
+    <button id="stop" class="btn ghost hidden" type="button">Disconnect</button>
+    <p class="faint small-print">Keep this window open while it's casting. You can shrink it and tuck it away.</p>
+  </div>
+  <script src="/cast-sender.js"></script>
+  <script src="/audience-cast.js"></script>
+</body>
+</html>
