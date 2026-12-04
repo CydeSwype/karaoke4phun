@@ -38,6 +38,12 @@ The **H** key on the main TV shows the host QR code and the audience screen's ad
   has a Cast icon in its corner: the receiver then shows the audience view, so a second Cast device can be the crowd
   screen while the first is the singer's TV. Pick a different device for each. Reloading the audience tab drops its
   control of that cast (cast again, or stop it from Chrome's cast menu).
+- **A TV plugged into the laptop (HDMI).** When Chrome sees a second screen, the TV page's start screen offers **Use the
+  connected TV as the screen**. Chrome asks once to allow "window management", then opens the TV screen on the
+  second display (the same page a Chromecast runs). Click that screen once to start it (sound needs a click). The laptop
+  tab becomes the controls, like when casting, and the console's Stop button closes it. Chrome or Edge only.
+- **Slow connections.** The TV loads the next song in a hidden second player once the current one is fully buffered, so
+  switching singers doesn't wait on a download.
 - **Trying it on one laptop.** Open `/host` in one window and click **Start the party**. Open the join link in a
   phone-sized second window (or on your real phone) to queue songs. Only the `/host` window plays sound unless you turn
   sound on in an audience window.

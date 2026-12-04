@@ -15,6 +15,13 @@ let state = null;
 let started = false;
 let player = null;
 let playerReady = false;
+// A second, hidden player quietly loads the next song while this one plays, so the switch has no wait
+// on a slow connection. The two swap roles at each song change.
+let spare = null;
+let spareReady = false;
+let spareVideoId = null; // what the spare holds (or is loading)
+let spareLoaded = false; // it has started and been paused, with the start of the video buffered
+const spareFailed = new Set(); // videos the spare couldn't load; those just load normally at their turn
 let loadedEntryId = null; // the entry the player is (or is about to be) playing
 let intermissionTimer = null;
 // On a Google TV / Chromecast, this page is the Cast receiver (/cast): it starts by itself and
@@ -143,8 +150,51 @@ function syncPlayback() {
   if (now.id === loadedEntryId) return;
   loadedEntryId = now.id;
   player.stopVideo();
-  showIntermission(now, () => player.loadVideoById(now.videoId));
+  showIntermission(now, () => playNow(now));
 }
+
+function stopPlayers() {
+  if (playerReady) player.stopVideo();
+  if (spareReady) spare.stopVideo();
+  spareVideoId = null;
+  spareLoaded = false;
+}
+
+/** Starts a song on the player: the preloaded spare if it holds this song, otherwise a normal load. */
+function playNow(now) {
+  if (spareReady && spareLoaded && spareVideoId === now.videoId) {
+    const old = player;
+    player = spare;
+    spare = old;
+    spareVideoId = null;
+    spareLoaded = false;
+    old.stopVideo();
+    old.getIframe().style.visibility = 'hidden';
+    player.getIframe().style.visibility = 'visible';
+    player.unMute();
+    player.seekTo(0, true);
+    player.playVideo();
+    return;
+  }
+  player.loadVideoById(now.videoId);
+}
+
+/** Loads the next song into the spare, once the current one is mostly buffered (so they don't compete for bandwidth). */
+function maybePreload() {
+  if (!started || casting || !playerReady || !spareReady || !state) return;
+  const next = state.upcoming?.[0];
+  if (!next || spareFailed.has(next.videoId)) return;
+  if (state.nowPlaying) {
+    if (player.getPlayerState() !== YT.PlayerState.PLAYING) return;
+    if ((player.getVideoLoadedFraction?.() ?? 0) < 0.95) return;
+  }
+  if (spareVideoId === next.videoId) return;
+  spareVideoId = next.videoId;
+  spareLoaded = false;
+  spare.mute();
+  spare.loadVideoById(next.videoId);
+}
+setInterval(maybePreload, 3000);
 
 // Background music plays whenever nothing is on the player: waiting for the first song, or between songs.
 function syncMusic() {
@@ -202,22 +252,48 @@ function songFinished(error) {
 
 // Called by the YouTube IFrame API script once it loads.
 window.onYouTubeIframeAPIReady = () => {
-  player = new YT.Player('player', {
-    width: '100%',
-    height: '100%',
-    playerVars: { autoplay: 1, controls: RECEIVER ? 0 : 1, rel: 0, playsinline: 1, iv_load_policy: 3, fs: 0 },
-    events: {
-      onReady: () => {
-        playerReady = true;
-        syncPlayback();
+  const make = (elId, isSpare) => {
+    const p = new YT.Player(elId, {
+      width: '100%',
+      height: '100%',
+      playerVars: { autoplay: 1, controls: RECEIVER ? 0 : 1, rel: 0, playsinline: 1, iv_load_policy: 3, fs: 0 },
+      events: {
+        onReady: () => {
+          if (isSpare) {
+            spareReady = true;
+            p.getIframe().style.visibility = 'hidden';
+          } else {
+            playerReady = true;
+            syncPlayback();
+          }
+        },
+        onStateChange: ({ data }) => {
+          if (p !== player) {
+            // The spare: once its video starts, pause it there with the start buffered.
+            if (data === YT.PlayerState.PLAYING && !spareLoaded && spareVideoId) {
+              spareLoaded = true;
+              p.pauseVideo();
+            }
+            return;
+          }
+          if (data === YT.PlayerState.ENDED) songFinished();
+          if ([YT.PlayerState.PLAYING, YT.PlayerState.PAUSED, YT.PlayerState.ENDED].includes(data)) reportStatus();
+        },
+        onError: ({ data }) => {
+          if (p !== player) {
+            if (spareVideoId) spareFailed.add(spareVideoId);
+            spareVideoId = null;
+            spareLoaded = false;
+            return;
+          }
+          songFinished(YT_ERRORS[data] ?? `error ${data}`);
+        },
       },
-      onStateChange: ({ data }) => {
-        if (data === YT.PlayerState.ENDED) songFinished();
-        if ([YT.PlayerState.PLAYING, YT.PlayerState.PAUSED, YT.PlayerState.ENDED].includes(data)) reportStatus();
-      },
-      onError: ({ data }) => songFinished(YT_ERRORS[data] ?? `error ${data}`),
-    },
-  });
+    });
+    return p;
+  };
+  player = make('player', false);
+  spare = make('spare', true);
 };
 
 function start() {
@@ -230,7 +306,10 @@ function start() {
   s.src = 'https://www.youtube.com/iframe_api';
   document.head.append(s);
 }
-$('#start-btn').addEventListener('click', start);
+$('#start-btn').addEventListener('click', () => {
+  start();
+  if (RECEIVER) document.documentElement.requestFullscreen?.().catch(() => {});
+});
 
 // ---- Google Cast ------------------------------------------------------------------
 
@@ -260,7 +339,7 @@ function showAudience(code, joinToken) {
   const src = `/a/${code}${/^[a-f0-9]{10}$/.test(String(joinToken)) ? `#j=${joinToken}` : ''}`;
   if (frame.getAttribute('src') !== src) frame.src = src;
   // Stop being a TV: no sound or video of our own while the audience view is up.
-  if (playerReady) player.stopVideo();
+  stopPlayers();
   MUSIC.stop();
 }
 function hideAudience() {
@@ -269,7 +348,13 @@ function hideAudience() {
 
 if (RECEIVER) {
   document.body.classList.add('receiver');
-  start();
+  if (ON_CAST_DEVICE) document.body.classList.add('cast-device');
+  // A Cast device starts by itself. A window on a TV plugged into a computer needs one click (for sound).
+  if (ON_CAST_DEVICE) start();
+  else {
+    $('#start-btn').textContent = 'Start the TV (click once)';
+    $('#start .dim').textContent = 'This screen is the TV. Click to start, with sound and full screen.';
+  }
   if (ON_CAST_DEVICE) {
     const s = document.createElement('script');
     s.src = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
@@ -306,7 +391,7 @@ if (castChannel) {
   // The host console (another tab on this computer) shows a Stop casting button and can ask us to stop.
   castChannel.onmessage = (ev) => {
     const m = ev.data;
-    if (m?.type === 'stop' && casting && !castExternal) CastSender.stop();
+    if (m?.type === 'stop' && casting && !castExternal) (localTv ? stopLocalTv() : CastSender.stop());
     if (m?.type === 'ask' && casting && !castExternal) castChannel.postMessage({ type: 'state', casting, device: castDevice, from: 'tv' });
     // The host console (another tab) started a cast: go quiet like we would for our own.
     if (m?.type === 'state' && m.from === 'console') setCasting(m.casting, m.device, true);
@@ -325,7 +410,7 @@ function setCasting(on, deviceName, external = false) {
     clearIntermission();
     clearTimeout(statusTimer);
     loadedEntryId = null;
-    if (playerReady) player.stopVideo();
+    stopPlayers();
     MUSIC.stop();
   } else {
     if (!started) $('#start').classList.remove('hidden');
@@ -333,7 +418,62 @@ function setCasting(on, deviceName, external = false) {
     syncMusic();
   }
 }
-$('#stop-casting').addEventListener('click', () => (castExternal ? castChannel?.postMessage({ type: 'stop' }) : CastSender.stop()));
+$('#stop-casting').addEventListener('click', () => {
+  if (localTv) stopLocalTv();
+  else if (castExternal) castChannel?.postMessage({ type: 'stop' });
+  else CastSender.stop();
+});
+
+// ---- a TV plugged into this computer (HDMI) ---------------------------------------------------
+// Chrome's window-management API lets us put the TV screen on the second display. That window is the
+// same page a Cast device runs, so this works like casting: this tab goes quiet and becomes the controls.
+
+let localTv = false;
+let tvWindow = null;
+let tvWatch = null;
+
+function updateSecondScreen() {
+  document.body.classList.toggle('has-second-screen', !RECEIVER && Boolean(window.screen?.isExtended));
+}
+updateSecondScreen();
+window.screen?.addEventListener?.('change', updateSecondScreen);
+
+async function useConnectedTv() {
+  if (!window.getScreenDetails) return toast('This needs Chrome or Edge to find the connected TV.', { error: true });
+  const code = store.get('hostCode');
+  const key = store.get('hostKey');
+  if (!code || !key) return toast('The party is still opening. Try again in a moment.', { error: true });
+  let details;
+  try {
+    details = await window.getScreenDetails();
+  } catch {
+    return toast('Allow “window management” in the address bar so karaokefun can find the TV.', { error: true, ms: 6000 });
+  }
+  const others = details.screens.filter((s) => s !== details.currentScreen);
+  if (!others.length) return toast('No second screen found.', { error: true });
+  const target = others.find((s) => !s.isInternal) ?? others[0];
+  tvWindow = window.open(
+    `/cast#party=${code}&key=${key}`,
+    'karaokefun-tv',
+    `popup=yes,left=${target.left},top=${target.top},width=${target.width},height=${target.height}`,
+  );
+  if (!tvWindow) return toast('The browser blocked the TV window. Allow pop-ups for this site and try again.', { error: true, ms: 6000 });
+  localTv = true;
+  setCasting(true, target.label || 'the connected TV');
+  clearInterval(tvWatch);
+  tvWatch = setInterval(() => tvWindow?.closed && stopLocalTv(), 1000);
+}
+
+function stopLocalTv() {
+  clearInterval(tvWatch);
+  if (tvWindow && !tvWindow.closed) tvWindow.close();
+  tvWindow = null;
+  if (localTv) {
+    localTv = false;
+    setCasting(false);
+  }
+}
+$('#use-tv').addEventListener('click', useConnectedTv);
 socket.on('player:status', (s) => { castPlaying = s.playing; });
 
 // ---- keyboard ---------------------------------------------------------------------
