@@ -42,6 +42,10 @@ The **H** key on the main TV shows the host QR code and the audience screen's ad
   connected TV as the screen**. Chrome asks once to allow "window management", then opens the TV screen on the
   second display (the same page a Chromecast runs). Click that screen once to start it (sound needs a click). The laptop
   tab becomes the controls, like when casting, and the console's Stop button closes it. Chrome or Edge only.
+- **Screens panel in the console (mission control).** It lists the **singer screen** and the **audience screen** with
+  what each is showing on, and a button to connect or disconnect each. The singer screen can go to a Chromecast (the
+  Cast icon) or a display plugged into the laptop. The audience screen goes to a second Chromecast through a small
+  helper window the console opens (a browser tab can only hold one cast), which you keep open while it casts.
 - **Slow connections.** The TV loads the next song in a hidden second player once the current one is fully buffered, so
   switching singers doesn't wait on a download.
 - **Trying it on one laptop.** Open `/host` in one window and click **Start the party**. Open the join link in a

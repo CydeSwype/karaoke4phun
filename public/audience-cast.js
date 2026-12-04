@@ -1,0 +1,52 @@
+// A small window that holds the cast session for the audience screen. (A browser tab can hold only one
+// cast, and the host console's own is for the singer screen.) The host console opens this and shows its
+// state, and can disconnect it from there.
+
+const params = new URLSearchParams(location.search);
+const code = String(params.get('code') ?? '').toUpperCase();
+const joinToken = new URLSearchParams(location.hash.slice(1)).get('j') || undefined;
+const channel = 'BroadcastChannel' in window ? new BroadcastChannel('karaokefun-cast') : null;
+const el = (id) => document.getElementById(id);
+
+let on = false;
+let device = '';
+
+function render() {
+  el('status').textContent = on ? `Showing on ${device}.` : 'Not casting.';
+  el('status').classList.toggle('on', on);
+  el('stop').classList.toggle('hidden', !on);
+  el('cast').classList.toggle('hidden', on);
+  el('nodevice').classList.toggle('hidden', document.body.classList.contains('cast-ready') || on);
+}
+
+function announce() {
+  channel?.postMessage({ type: 'audience', on, device });
+}
+
+if (!/^[A-Z]{4}$/.test(code)) {
+  el('status').textContent = 'No party code. Open this from the host console.';
+} else {
+  CastSender.init({
+    as: 'audience',
+    party: () => ({ code, mode: 'audience', joinToken }),
+    onChange: (casting, name) => {
+      on = casting;
+      device = casting ? name : '';
+      render();
+      announce();
+    },
+  });
+  new MutationObserver(render).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+}
+
+channel?.addEventListener('message', (ev) => {
+  if (ev.data?.type === 'ask') announce();
+  if (ev.data?.type === 'stop-audience') CastSender.stop();
+});
+el('stop').addEventListener('click', () => CastSender.stop());
+// Closing this window ends the cast (nothing else could control it), so the TV isn't left on the audience screen.
+window.addEventListener('pagehide', () => {
+  if (on) CastSender.stop();
+  channel?.postMessage({ type: 'audience', on: false, device: '' });
+});
+render();
