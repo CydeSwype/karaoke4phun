@@ -101,10 +101,17 @@ function render() {
 
 function renderNow() {
   const now = state.nowPlaying;
+  $('#controls').classList.toggle('hidden', !canControl());
   $('#now-card').classList.toggle('empty', !now);
   $('#now-singer').textContent = now ? now.singerName : 'Nobody yet';
   $('#now-title').textContent = now ? cleanTitle(now.title) : 'Add a song to get things going';
   if (now) $('#now-thumb').src = now.thumbnail;
+}
+
+// Mirrors the server's rule: the host, or the current singer (or anyone, if the host allows it).
+function canControl() {
+  const mode = state?.display?.control ?? 'singer';
+  return isAdmin || mode === 'everyone' || (mode === 'singer' && state?.nowPlaying?.singerId === clientId);
 }
 
 function renderPlayPause() {
@@ -175,6 +182,7 @@ function renderForSinger() {
 function renderHostTab() {
   $('#tv-sidebar').checked = state.display?.sidebar !== false;
   $('#tv-music').checked = state.display?.music !== false;
+  $('#tv-control').value = state.display?.control ?? 'singer';
   const custom = state.mode === 'custom';
   $('#order-desc').textContent = custom
     ? 'Custom order you set. New songs go to the end.'
@@ -411,6 +419,9 @@ $('#tab-queue').addEventListener('click', async (ev) => {
 
 $('#tv-sidebar').addEventListener('change', (ev) =>
   call(socket, 'admin:display', { sidebar: ev.target.checked }).catch((e) => toast(e.message, { error: true })),
+);
+$('#tv-control').addEventListener('change', (ev) =>
+  call(socket, 'admin:display', { control: ev.target.value }).catch((e) => toast(e.message, { error: true })),
 );
 $('#tv-music').addEventListener('change', (ev) =>
   call(socket, 'admin:display', { music: ev.target.checked }).catch((e) => toast(e.message, { error: true })),

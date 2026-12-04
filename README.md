@@ -46,7 +46,7 @@ The **H** key on the main TV shows the host QR code and the audience screen's ad
   mid-round go to the back of that round.
 - See the queue, their place in it, and a heads-up when they're next.
 - Swap their own queued song for a better version, or remove it.
-- Pause, resume, restart or skip the current song (it's a party).
+- Pause, resume, restart or skip the song they're singing. (Other people's songs are the host's to control, unless the host opens it up; see below.)
 
 **The host (host phone)**
 - Reorder the queue (up, down, play next) and remove or swap anyone's song. Reordering switches to a custom order where
@@ -55,6 +55,7 @@ The **H** key on the main TV shows the host QR code and the audience screen's ad
 - See how many songs each singer has sung and has queued, to keep the mix fair.
 - Show or hide the main TV's queue sidebar (for example, a clean full-screen video on the real TV).
 - Turn the between-song music on or off.
+- Choose who can pause, restart and skip: **the singer** (default; the host always can), **only the host**, or **everyone**.
 - Get the audience screen's link.
 
 **The main TV**

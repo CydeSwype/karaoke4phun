@@ -156,6 +156,17 @@ io.on('connection', (socket) => {
     if (!isAdmin) throw new Error('Only the host can do that');
     return requireRoom();
   };
+  // Who may pause, restart or skip: the TV and host always; otherwise per the room's setting
+  // ('host' = only them, 'singer' = also whoever is singing now, 'everyone' = any phone).
+  const requireControl = () => {
+    const r = requireRoom();
+    const mode = r.display.control;
+    const ok =
+      isAdmin ||
+      (role === 'remote' && (mode === 'everyone' || (mode === 'singer' && r.nowPlaying?.singerId === clientId)));
+    if (!ok) throw new Error(mode === 'host' ? 'Only the host can control playback' : 'Only the singer or the host can control playback');
+    return r;
+  };
   const sendToTv = (event, data) => io.to(`${room.code}:tv`).emit(event, data);
 
   socket.on('host:open', handle(({ code, hostKey, strict }) => {
@@ -261,23 +272,26 @@ io.on('connection', (socket) => {
     broadcast(r);
   }));
 
-  socket.on('admin:display', handle(({ sidebar, music }) => {
+  socket.on('admin:display', handle(({ sidebar, music, control }) => {
     const r = requireAdmin();
     // Only change the settings that were sent.
     if (sidebar !== undefined) r.display = { ...r.display, sidebar: Boolean(sidebar) };
     if (music !== undefined) r.display = { ...r.display, music: Boolean(music) };
+    if (control !== undefined) {
+      if (!['host', 'singer', 'everyone'].includes(control)) throw new Error('Unknown setting');
+      r.display = { ...r.display, control };
+    }
     broadcast(r);
   }));
 
-  // Anyone at the party can pause, resume or skip — it's a party.
   socket.on('player:command', handle(({ action }) => {
-    requireRoom();
+    requireControl();
     if (!['play', 'pause', 'restart'].includes(action)) throw new Error('Unknown action');
     sendToTv('player:command', { action });
   }));
 
   socket.on('song:skip', handle(({ entryId }) => {
-    const r = requireRoom();
+    const r = requireControl();
     // entryId guards against two phones pressing skip at once and skipping two songs.
     if (r.nowPlaying && (!entryId || r.nowPlaying.id === entryId)) {
       r.advance();
