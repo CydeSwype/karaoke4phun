@@ -57,6 +57,8 @@ The **H** key on the main TV shows the host QR code and the audience screen's ad
 - Show or hide the main TV's queue sidebar (for example, a clean full-screen video on the real TV).
 - Turn the between-song music on or off.
 - Choose who can pause, restart and skip: **the singer** (default) or **only the host**. Other guests never can.
+- Rename a guest (for an offensive name) or remove them. Removal can also block that device for 3 hours (and its network too, unless it shares the host's network, since most guests do). Blocked guests can be let back in.
+- Turn on **Require the QR code to join**: typing the party code isn't enough, guests must scan the TV's QR code (which carries a secret token).
 - Get the audience screen's link.
 
 **The main TV**
@@ -121,7 +123,7 @@ The host link carries a secret key (`#host=…`). The phone remembers it and rem
 
 Set `ADMIN_PASSWORD` to turn on the admin page at `/admin`: live parties and phones, YouTube quota used today, and a history view for spotting growth or abuse. Stats are counts and one-way hashes only (no names, songs or raw IP addresses).
 
-Parties live in memory. If the server restarts, the TV gets the same party code back and phones reconnect, but the queue starts empty.
+Parties are saved to `data/rooms.json` (queue, singers, settings; file mode 600), so a restart or deploy keeps the party and phones reconnect. Parties idle for about 12 hours are dropped. Join attempts are rate-limited per network address (failed tries are limited harder).
 
 ## Google Cast
 

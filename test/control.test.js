@@ -1,10 +1,13 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { io } from 'socket.io-client';
 
 // Starts the real server and connects as the TV, the host's phone, the singer and another guest.
-const PORT = 3900 + Math.floor(Math.random() * 90);
+const PORT = 4000 + Math.floor(Math.random() * 5000);
 const HOST_KEY = 'abcdef0123456789';
 let server;
 const sockets = [];
@@ -17,7 +20,7 @@ const connect = () => {
 const call = (s, event, payload = {}) => new Promise((res) => s.emit(event, payload, res));
 
 before(async () => {
-  server = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: String(PORT), YOUTUBE_API_KEY: '' }, stdio: 'pipe' });
+  server = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: String(PORT), YOUTUBE_API_KEY: '', DATA_DIR: mkdtempSync(path.join(tmpdir(), 'kf-test-')) }, stdio: 'pipe' });
   await new Promise((resolve, reject) => {
     server.stdout.on('data', (d) => String(d).includes('running') && resolve());
     server.on('exit', () => reject(new Error('server exited')));

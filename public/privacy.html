@@ -13,12 +13,28 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/legal.css">
+  <meta name="description" content="How karaokefun handles your information.">
+  <link rel="canonical" href="https://karaokefun.app/privacy">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="karaokefun">
+  <meta property="og:title" content="karaokefun privacy policy">
+  <meta property="og:description" content="How karaokefun handles your information.">
+  <meta property="og:url" content="https://karaokefun.app/privacy">
+  <meta property="og:image" content="https://karaokefun.app/icons/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@cydeswype">
+  <meta name="twitter:creator" content="@cydeswype">
+  <meta name="twitter:title" content="karaokefun privacy policy">
+  <meta name="twitter:description" content="How karaokefun handles your information.">
+  <meta name="twitter:image" content="https://karaokefun.app/icons/share.png">
 </head>
 <body>
   <main class="legal">
     <a class="logo home" href="/">karaoke<b>fun</b></a>
     <h1>Privacy Policy</h1>
-    <p class="faint">Last updated December 2, 2026</p>
+    <p class="faint">Last updated December 3, 2026</p>
 
     <p>karaokefun ("we", "the service") lets a group run a karaoke party with a TV and their phones, using karaoke
       videos from YouTube. There are no accounts. This page explains what we collect, why, who else is involved, and how
@@ -66,8 +82,10 @@
 
     <h2>How long we keep things</h2>
     <ul>
-      <li><strong>Parties, names and queues</strong> are held only in our server's memory and are gone when the party
-        ends or the server restarts. We never write them to disk.</li>
+      <li><strong>Parties, names and queues</strong> are saved on our server's disk so that a restart or update doesn't end
+        a party in progress. A party is deleted after about 12 hours without activity.</li>
+      <li><strong>Blocked guests:</strong> if a host removes and blocks a guest, we keep a one-way hash of their device ID
+        (and of their network address, when it differs from the host's) for up to 3 hours so they can't rejoin.</li>
       <li><strong>Anonymous usage statistics</strong> (described above) are kept for up to 13 months, then deleted.</li>
       <li><strong>Cached YouTube search results</strong> are deleted after 7 days, and in any case within 30 days.</li>
       <li><strong>Rate-limit counters</strong> reset within an hour. <strong>Web server logs</strong> are kept for up to

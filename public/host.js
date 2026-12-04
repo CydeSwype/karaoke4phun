@@ -44,7 +44,7 @@ async function openRoom(switchTo) {
     store.set('hostCode', res.code);
     store.set('hostKey', res.hostKey);
     store.set(`hostKey:${res.code}`, res.hostKey);
-    await showLinks(res.code, res.hostKey);
+    await showLinks(res.code, res.hostKey, res.joinToken);
     if (!RECEIVER) CastSender.partyChanged();
     if (switching) toast(`Switched to party ${res.code}. Phones join with the new QR code.`);
     return true;
@@ -54,7 +54,7 @@ async function openRoom(switchTo) {
   }
 }
 
-async function showLinks(code, hostKey) {
+async function showLinks(code, hostKey, joinToken) {
   const { baseUrl } = await fetch('/api/config').then((r) => r.json());
   const joinUrl = `${baseUrl}/r/${code}`;
   const hostUrl = `${joinUrl}#host=${hostKey}`;
@@ -63,7 +63,8 @@ async function showLinks(code, hostKey) {
   const bare = (url) => url.replace(/^https?:\/\//, '');
   $$('.room-code').forEach((n) => (n.textContent = code));
   $$('.join-url').forEach((n) => (n.textContent = bare(joinUrl)));
-  $$('.qr').forEach((img) => (img.src = qr(joinUrl)));
+  // The QR code carries a token that "scan to join" parties require; the typed address doesn't.
+  $$('.qr').forEach((img) => (img.src = qr(joinToken ? `${joinUrl}#j=${joinToken}` : joinUrl)));
   $$('.host-qr').forEach((img) => (img.src = qr(hostUrl)));
   $$('.audience-qr').forEach((img) => (img.src = qr(audienceUrl)));
   $('.audience-url').textContent = bare(audienceUrl);
@@ -276,8 +277,20 @@ if (RECEIVER) {
 }
 
 /** While a Google TV has the party, this computer goes quiet so there aren't two TVs playing. */
+const castChannel = 'BroadcastChannel' in window ? new BroadcastChannel('karaokefun-cast') : null;
+let castDevice = '';
+if (castChannel) {
+  // The host console (another tab on this computer) shows a Stop casting button and can ask us to stop.
+  castChannel.onmessage = (ev) => {
+    if (ev.data?.type === 'stop' && casting) CastSender.stop();
+    if (ev.data?.type === 'ask') castChannel.postMessage({ type: 'state', casting, device: castDevice });
+  };
+}
+
 function setCasting(on, deviceName) {
   casting = on;
+  castDevice = on ? deviceName : '';
+  castChannel?.postMessage({ type: 'state', casting: on, device: castDevice });
   $('#casting').classList.toggle('hidden', !on);
   if (on) {
     $('#casting-device').textContent = deviceName;

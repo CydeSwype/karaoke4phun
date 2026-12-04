@@ -12,9 +12,9 @@ one-tap "install app" prompt on Android.
 - CI runs `npm test`, then `scripts/deploy.sh` installs production dependencies (all pure JavaScript, so the server
   needs no npm) and rsyncs `server/`, `public/`, `package*.json` and `node_modules/` to the app directory.
 - The script then replaces a `RELEASE` file, and a systemd path unit restarts the app (same trick as the portfolio).
-- `.env` (secrets) and `data/` (the search cache) live on the server and are never overwritten.
-- Parties live in memory, so a deploy restarts the app and empties the queue. The TV gets its same party code back
-  and phones reconnect, so avoid deploying mid-party.
+- `.env` (secrets) and `data/` (the search cache, saved parties and stats) live on the server and are never overwritten.
+- Parties are saved to `data/rooms.json`, so a deploy restarts the app but keeps queues and singers. Phones reconnect
+  on their own. Parties idle for about 12 hours are dropped at startup.
 
 ## One-time server setup
 

@@ -37,6 +37,12 @@
     <p id="other-party" class="hint hidden"><a href="/">Joining a different party? Enter its code</a></p>
   </section>
 
+  <section id="kicked" class="name-screen hidden">
+    <h1 class="logo">karaoke<b>fun</b></h1>
+    <p>You've been removed from this party.</p>
+    <p id="kicked-note" class="hint"></p>
+  </section>
+
   <section id="app" class="app hidden">
     <div id="install" class="banner install hidden">
       <div id="install-text"></div>
@@ -85,7 +91,7 @@
       <ul id="results" class="results"></ul>
       <p class="hint faint" style="font-size:12px">Search by YouTube ·
         <a class="faint" href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a> ·
-        <a class="faint" href="/privacy" target="_blank">Privacy</a></p>
+        <a class="faint" href="/privacy" target="_blank">Privacy</a> · <a class="faint" href="mailto:hello@karaokefun.app?subject=karaokefun%20feedback">Report a problem</a></p>
     </div>
 
     <div id="tab-queue" class="panel hidden">
@@ -122,6 +128,13 @@
       </div>
       <div class="setting">
         <div>
+          <strong>Require the QR code to join</strong>
+          <p class="faint">Typing the party code isn't enough. Guests must scan the TV.</p>
+        </div>
+        <label class="switch"><input type="checkbox" id="tv-scan"><span></span></label>
+      </div>
+      <div class="setting">
+        <div>
           <strong>Order</strong>
           <p class="faint" id="order-desc"></p>
         </div>
@@ -136,6 +149,10 @@
       </div>
       <h3 class="section-title">Singers tonight</h3>
       <ul id="singers" class="singers"></ul>
+      <div id="bans-box" class="hidden">
+        <h3 class="section-title">Blocked</h3>
+        <ul id="bans" class="singers"></ul>
+      </div>
       <h3 class="section-title">Audience screen</h3>
       <p class="faint">Open this on a second TV or laptop to show the video and who's up next:</p>
       <p class="audience-link"><a id="audience-link" target="_blank" rel="noopener"></a></p>

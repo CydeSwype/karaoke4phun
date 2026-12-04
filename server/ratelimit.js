@@ -14,6 +14,10 @@ export function createLimiter({ windowMs, max }) {
   sweep.unref();
 
   return {
+    /** True if this key has used up its allowance, without counting a new hit. */
+    blocked(key, now = Date.now()) {
+      return prune(hits.get(key) ?? [], now).length >= max;
+    },
     /** Records a hit and returns true if it's allowed. */
     hit(key, now = Date.now()) {
       const list = prune(hits.get(key) ?? [], now);

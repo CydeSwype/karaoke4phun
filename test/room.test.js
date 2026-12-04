@@ -136,5 +136,5 @@ test('replacing a song keeps its singer and place; only owner or host may', () =
 });
 
 test('the TV shows the sidebar and plays between-song music by default', () => {
-  assert.deepEqual(new Room('TEST').display, { sidebar: true, music: true, control: 'singer' });
+  assert.deepEqual(new Room('TEST').display, { sidebar: true, music: true, control: 'singer', scanToJoin: false });
 });
