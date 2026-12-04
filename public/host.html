@@ -22,6 +22,10 @@
         <img class="host-qr" alt="QR code for host controls">
         <p class="dim">📱 <strong>Host?</strong> Scan this with your phone to reorder the queue and control the TV. Keep it to yourself.</p>
       </div>
+      <p class="screen-row">
+        <button id="use-tv" class="btn ghost" type="button">Use the connected TV as the screen</button>
+        <span class="dim">A second screen is plugged into this computer. The TV goes on it, and this screen becomes the controls.</span>
+      </p>
       <p class="cast-row">
         <google-cast-launcher class="cast-btn"></google-cast-launcher>
         <span class="dim">Cast to a Google TV or Chromecast (Chrome only). It plays on the TV itself, for the smoothest sound.</span>
@@ -33,7 +37,7 @@
 
   <main class="layout" id="layout">
     <section class="stage">
-      <div class="player-frame"><div id="player"></div></div>
+      <div class="player-frame"><div id="player"></div><div id="spare"></div></div>
 
       <div id="idle" class="overlay idle">
         <div class="idle-copy">
