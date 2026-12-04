@@ -316,6 +316,8 @@ document.addEventListener('keydown', (ev) => {
   if (key === 'h') return $('#links').classList.toggle('hidden');
   if (key === 'escape') return $('#links').classList.add('hidden');
   if (key === 'c' && state?.code) return void window.open(`/console/${state.code}`, '_blank', 'noopener');
+  // Fullscreen works from the start screen too: set it up before pressing Start.
+  if (key === 'f') return void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch?.(() => {});
   // While casting, this page never "starts": the Google TV is the screen, and these keys steer it.
   if (!started && !casting) return;
   if (key === 's' && state) {
@@ -333,7 +335,5 @@ document.addEventListener('keydown', (ev) => {
     player.getPlayerState() === YT.PlayerState.PLAYING ? player.pauseVideo() : player.playVideo();
   } else if ((key === 'n' || key === 'arrowright') && state?.nowPlaying) {
     call(socket, 'song:skip', { entryId: state.nowPlaying.id }).catch(() => {});
-  } else if (key === 'f') {
-    document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
   }
 });
