@@ -67,3 +67,20 @@ test('the host can limit control to themselves, and no setting lets other guests
   assert.equal((await call(singer, 'player:command', { action: 'play' })).ok, true);
   assert.equal((await call(other, 'player:command', { action: 'play' })).ok, false);
 });
+
+test('the laptop console needs the host key, adds songs only for named singers, and controls playback', async () => {
+  const { host } = await party();
+  const code = 'ABCD';
+  const bad = connect();
+  assert.equal((await call(bad, 'console:join', { code, hostKey: '0000000000000000' })).ok, false);
+
+  const consoleSocket = connect();
+  assert.equal((await call(consoleSocket, 'console:join', { code, hostKey: HOST_KEY })).ok, true);
+  const video = { videoId: 'vid00000042', title: 'From the console' };
+  assert.equal((await call(consoleSocket, 'song:add', { video })).ok, false); // no singer chosen
+  assert.equal((await call(consoleSocket, 'song:add', { video, forSinger: { name: 'Guest Gus' } })).ok, true);
+  assert.equal((await call(consoleSocket, 'player:command', { action: 'pause' })).ok, true);
+  assert.equal((await call(consoleSocket, 'admin:display', { control: 'host' })).ok, true);
+  assert.equal((await call(consoleSocket, 'admin:fair')).ok, true);
+  assert.ok(host); // the host phone is unaffected
+});

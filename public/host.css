@@ -123,3 +123,7 @@ body { overflow: hidden; }
 /* The receiver runs on a TV with no mouse or keyboard. */
 .receiver { cursor: none; }
 .receiver .x { display: none; }
+
+a.btn { display: inline-block; text-decoration: none; }
+.casting .open-console { margin-top: 20px; }
+.link-card .open-console { margin: 8px 0; }

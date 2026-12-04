@@ -39,7 +39,10 @@ setApiCallHook((endpoint) => stats.count(endpoint === 'search' ? 'apiSearches' :
 const presence = new Map();
 const connected = (code) => {
   const n = { tv: 0, remotes: 0, audience: 0 };
-  for (const p of presence.values()) if (p.code === code) n[p.role === 'tv' ? 'tv' : p.role === 'remote' ? 'remotes' : 'audience'] += 1;
+  for (const p of presence.values()) {
+    if (p.code !== code || p.role === 'console') continue; // the host's laptop console isn't a guest
+    n[p.role === 'tv' ? 'tv' : p.role === 'remote' ? 'remotes' : 'audience'] += 1;
+  }
   return n;
 };
 const app = express();
@@ -56,6 +59,7 @@ const io = new Server(server);
 
 app.use(express.static(path.resolve('public'), { extensions: ['html'] }));
 app.get('/r/:code', (_req, res) => res.sendFile(path.resolve('public/remote.html')));
+app.get('/console/:code', (_req, res) => res.sendFile(path.resolve('public/console.html')));
 app.get('/a/:code', (_req, res) => res.sendFile(path.resolve('public/audience.html')));
 // The Google Cast receiver is the TV screen, running on the Google TV itself.
 app.get('/cast', (_req, res) => res.sendFile(path.resolve('public/host.html')));
@@ -144,7 +148,7 @@ const handle = (fn) => async (payload, ack) => {
 
 io.on('connection', (socket) => {
   let room = null;
-  let role = null; // 'tv' (main screen) | 'remote' (phone) | 'audience' (second screen)
+  let role = null; // 'tv' (main screen) | 'remote' (phone) | 'audience' (second screen) | 'console' (host's laptop)
   let isAdmin = false; // the TV, or a phone that opened the host link
   let clientId = null;
 
@@ -214,6 +218,21 @@ io.on('connection', (socket) => {
     return { name: singer.name, isAdmin };
   }));
 
+  // The host's laptop console: all the host tools, but it isn't a singer itself.
+  socket.on('console:join', handle(({ code, hostKey }) => {
+    const r = rooms.get(String(code ?? '').toUpperCase());
+    if (!r) throw new Error('No party with that code. Is the TV page open?');
+    if (!hostKey || hostKey !== r.hostKey) throw new Error('That host link is out of date. Open the console again from the TV page.');
+    room = r;
+    role = 'console';
+    isAdmin = true;
+    presence.set(socket.id, { code: room.code, role });
+    socket.join(room.code);
+    socket.emit('room:state', room.snapshot());
+    if (room.playback) socket.emit('player:status', { ...room.playback, age: (Date.now() - room.playback.at) / 1000 });
+    return { code: room.code };
+  }));
+
   socket.on('audience:join', handle(({ code }) => {
     const r = rooms.get(String(code ?? '').toUpperCase());
     if (!r) throw new Error('No party with that code');
@@ -229,7 +248,7 @@ io.on('connection', (socket) => {
 
   socket.on('song:add', handle(({ video, forSinger }) => {
     const r = requireRoom();
-    if (role !== 'remote') throw new Error('Only singers can add songs');
+    if (role !== 'remote' && !(role === 'console' && forSinger)) throw new Error(role === 'console' ? 'Pick who the song is for' : 'Only singers can add songs');
     let singerId = clientId;
     if (forSinger) {
       // The host can add songs for other people, including guests without a phone.

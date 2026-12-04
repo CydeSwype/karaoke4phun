@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>karaokefun · Host console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/console.css">
+</head>
+<body>
+  <header class="bar">
+    <a class="logo" href="/">karaoke<b>fun</b></a>
+    <span class="host-badge">HOST CONSOLE</span>
+    <span class="code-pill">Party <strong id="code">····</strong></span>
+    <span id="conn" class="conn faint">Connecting…</span>
+    <span class="spacer"></span>
+    <span class="faint small">Press <kbd>?</kbd> for shortcuts</span>
+  </header>
+
+  <main class="grid">
+    <!-- Left: what's playing and what's lined up -->
+    <section class="col">
+      <div class="card now" id="now-card">
+        <img class="thumb" id="now-thumb" alt="">
+        <div class="now-info">
+          <p class="eyebrow">Now singing</p>
+          <h2 id="now-singer">Nobody yet</h2>
+          <p id="now-title" class="dim clamp">Add a song to get things going</p>
+          <p id="now-time" class="faint small"></p>
+        </div>
+        <div class="controls" id="controls">
+          <button class="ctl" data-cmd="restart" title="Restart (R)" aria-label="Restart">⟲</button>
+          <button class="ctl primary" id="playpause" title="Pause (Space)" aria-label="Pause">❚❚</button>
+          <button class="ctl" data-cmd="skip" title="Skip (N)" aria-label="Skip">⏭</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3>Up next <span id="queue-count" class="faint"></span></h3>
+          <span id="order-note" class="faint small"></span>
+          <button id="fair-btn" class="btn ghost small hidden">Use fair rotation</button>
+        </div>
+        <p class="faint small hint">Drag songs to reorder, or use the arrows.</p>
+        <ol id="queue" class="queue"></ol>
+        <p id="queue-empty" class="empty faint">Nobody's lined up yet. Add a song, or have guests scan the QR code.</p>
+      </div>
+
+      <div class="card" id="history-card">
+        <div class="card-head"><h3>Already sung</h3></div>
+        <ol id="history" class="history"></ol>
+      </div>
+    </section>
+
+    <!-- Middle: add songs for anyone -->
+    <section class="col">
+      <div class="card">
+        <div class="card-head"><h3 id="add-title">Add a song</h3></div>
+        <div id="replace-banner" class="banner hidden">
+          <div>Picking a new version of <strong id="replace-what"></strong></div>
+          <button id="replace-cancel" class="btn ghost small" type="button">Cancel</button>
+        </div>
+        <div id="for-row" class="for-row">
+          <label for="for-singer">For</label>
+          <select id="for-singer"></select>
+          <input id="new-singer" class="hidden" type="text" placeholder="Their name" maxlength="24" autocomplete="off">
+        </div>
+        <form id="search-form" class="search">
+          <input id="q" type="search" placeholder="Song or artist, or paste a YouTube link" autocomplete="off" enterkeyhint="search">
+          <button class="btn" type="submit">Search</button>
+        </form>
+        <label class="check"><input type="checkbox" id="karaoke-only" checked> Karaoke versions only</label>
+        <p id="search-hint" class="faint small"></p>
+        <ul id="results" class="results"></ul>
+        <p class="faint small credit">Search by YouTube · <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a> · <a href="/privacy" target="_blank" rel="noopener">Privacy</a></p>
+      </div>
+    </section>
+
+    <!-- Right: settings and who's here -->
+    <section class="col">
+      <div class="card">
+        <div class="card-head"><h3>TV and party</h3></div>
+        <div class="setting">
+          <div><strong>Queue sidebar on the TV</strong><p class="faint">Hide it for a full-screen video. <kbd>S</kbd></p></div>
+          <label class="switch"><input type="checkbox" id="tv-sidebar"><span></span></label>
+        </div>
+        <div class="setting">
+          <div><strong>Music between songs</strong><p class="faint">Plays on the TV while singers switch. <kbd>M</kbd></p></div>
+          <label class="switch"><input type="checkbox" id="tv-music"><span></span></label>
+        </div>
+        <div class="setting">
+          <div><strong>Who can pause and skip</strong><p class="faint">You always can.</p></div>
+          <select id="tv-control">
+            <option value="singer">The singer</option>
+            <option value="host">Only me</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h3>Singers tonight</h3></div>
+        <ul id="singers" class="singers"></ul>
+      </div>
+
+      <div class="card join-card">
+        <img id="join-qr" class="qr" alt="QR code to join the party">
+        <div>
+          <p class="eyebrow">Guests join at</p>
+          <p id="join-url" class="join-url"></p>
+          <p class="eyebrow audience-eyebrow">Audience screen</p>
+          <p><a id="audience-link" target="_blank" rel="noopener"></a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Preview a video in the browser before adding it -->
+  <div id="preview" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+    <div class="modal-inner">
+      <div id="preview-frame" class="preview-frame"></div>
+      <h3 id="preview-title"></h3>
+      <p id="preview-meta" class="dim"></p>
+      <div class="modal-actions">
+        <button id="preview-action" class="btn"></button>
+        <button id="preview-close" class="btn ghost">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/common.js"></script>
+  <script src="/shortcuts.js"></script>
+  <script src="/console.js"></script>
+</body>
+</html>
