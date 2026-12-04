@@ -21,6 +21,7 @@ let intermissionTimer = null;
 // gets the party from the phone or computer that cast it.
 const RECEIVER = location.pathname.replace(/\/$/, '') === '/cast';
 const ON_CAST_DEVICE = /CrKey/.test(navigator.userAgent);
+let castPlaying = true; // what the cast TV last reported, so Space can toggle it
 let casting = false; // this computer has handed the party to a Google TV
 
 // ---- room ------------------------------------------------------------------
@@ -292,6 +293,7 @@ function setCasting(on, deviceName) {
   }
 }
 $('#stop-casting').addEventListener('click', () => CastSender.stop());
+socket.on('player:status', (s) => { castPlaying = s.playing; });
 
 // ---- keyboard ---------------------------------------------------------------------
 
@@ -311,14 +313,19 @@ document.addEventListener('keydown', (ev) => {
   const key = ev.key.toLowerCase();
   if (key === 'h') return $('#links').classList.toggle('hidden');
   if (key === 'escape') return $('#links').classList.add('hidden');
-  if (!started) return;
+  // While casting, this page never "starts": the Google TV is the screen, and these keys steer it.
+  if (!started && !casting) return;
   if (key === 's' && state) {
     call(socket, 'admin:display', { sidebar: state.display?.sidebar === false }).catch(() => {});
   }
   if (key === 'm' && state) {
     call(socket, 'admin:display', { music: state.display?.music === false }).catch(() => {});
   }
-  if (key === ' ' && playerReady) {
+  if (key === ' ' && casting) {
+    ev.preventDefault();
+    call(socket, 'player:command', { action: castPlaying ? 'pause' : 'play' }).catch(() => {});
+    castPlaying = !castPlaying; // the TV confirms with its next player:status
+  } else if (key === ' ' && playerReady) {
     ev.preventDefault();
     player.getPlayerState() === YT.PlayerState.PLAYING ? player.pauseVideo() : player.playVideo();
   } else if ((key === 'n' || key === 'arrowright') && state?.nowPlaying) {
