@@ -9,6 +9,14 @@ const CastSender = (() => {
   let getParty = () => null;
   let onChange = () => {};
   let ready = false;
+  let role = 'tv'; // 'tv' (main screen) or 'audience' (second screen)
+  let autoJoin = 'origin';
+  let lastDevice = '';
+
+  // Remember which devices got an audience screen, so the TV page doesn't auto-join those sessions.
+  const AUDIENCE_KEY = 'k4p:audienceCasts';
+  const audienceDevices = () => { try { return JSON.parse(localStorage.getItem(AUDIENCE_KEY)) || []; } catch { return []; } };
+  const setAudienceDevices = (list) => localStorage.setItem(AUDIENCE_KEY, JSON.stringify(list));
 
   const context = () => cast.framework.CastContext.getInstance();
 
@@ -23,16 +31,26 @@ const CastSender = (() => {
     if (!ok) return;
     context().setOptions({
       receiverApplicationId: CAST_APP_ID,
-      autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED,
+      autoJoinPolicy: autoJoin === 'page' ? chrome.cast.AutoJoinPolicy.PAGE_SCOPED : chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED,
     });
     context().addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, ({ sessionState }) => {
       const S = cast.framework.SessionState;
+      const device = context().getCurrentSession()?.getCastDevice()?.friendlyName || 'the TV';
       if (sessionState === S.SESSION_STARTED || sessionState === S.SESSION_RESUMED) {
+        if (role === 'audience') {
+          setAudienceDevices([...new Set([...audienceDevices(), device])]);
+        } else if (sessionState === S.SESSION_RESUMED && audienceDevices().includes(device)) {
+          // An audience screen is running there. Leave it alone (without stopping it).
+          context().endCurrentSession(false);
+          return;
+        }
         sendParty();
-        onChange(true, context().getCurrentSession()?.getCastDevice()?.friendlyName || 'the TV');
+        onChange(true, device);
       } else if (sessionState === S.SESSION_ENDED) {
+        if (role === 'audience') setAudienceDevices(audienceDevices().filter((d) => d !== lastDevice));
         onChange(false);
       }
+      lastDevice = device;
     });
     // Only offer casting when there's a Cast device on the network (the button hides itself otherwise).
     const showWhenAvailable = (state) => document.body.classList.toggle('cast-ready', state !== cast.framework.CastState.NO_DEVICES_AVAILABLE);
@@ -43,7 +61,9 @@ const CastSender = (() => {
 
   return {
     /** party: () => ({ code, hostKey }) or null. onChange(casting, deviceName). */
-    init({ party, onChange: cb }) {
+    init({ party, onChange: cb, as = 'tv' }) {
+      role = as;
+      autoJoin = as === 'audience' ? 'page' : 'origin';
       getParty = party;
       if (cb) onChange = cb;
       if (document.querySelector('script[data-cast-sender]')) return;
@@ -54,6 +74,8 @@ const CastSender = (() => {
     },
     /** Tell the TV about a new party code (after the host switches). */
     partyChanged: sendParty,
+    /** True while this page holds a cast session. */
+    active: () => ready && Boolean(context().getCurrentSession()),
     stop() {
       if (ready) context().endCurrentSession(true);
     },

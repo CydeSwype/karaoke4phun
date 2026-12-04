@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>karaokefun · Audience</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,6 +40,7 @@
         <span>Sing!<br><strong id="code">····</strong></span>
       </div>
 
+      <google-cast-launcher id="cast-audience" class="cast-fab" title="Show this audience screen on another TV"></google-cast-launcher>
       <button id="sound" class="sound" title="The main TV has the sound. Click to turn it on here too.">🔇 Sound off</button>
     </section>
 
@@ -57,6 +61,7 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/common.js"></script>
   <script src="/shortcuts.js"></script>
+  <script src="/cast-sender.js"></script>
   <script src="/audience.js"></script>
 </body>
 </html>

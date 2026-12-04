@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>karaokefun · Host console</title>
@@ -16,6 +19,8 @@
     <span class="host-badge">HOST CONSOLE</span>
     <span class="code-pill">Party <strong id="code">····</strong></span>
     <span id="conn" class="conn faint">Connecting…</span>
+    <google-cast-launcher id="cast-console" class="cast-btn" title="Cast the party to a TV"></google-cast-launcher>
+    <button id="stop-cast"class="btn ghost small hidden" type="button">Stop casting</button>
     <span class="spacer"></span>
     <span class="faint small">Press <kbd>?</kbd> for shortcuts</span>
   </header>
@@ -75,7 +80,7 @@
         <label class="check"><input type="checkbox" id="karaoke-only" checked> Karaoke versions only</label>
         <p id="search-hint" class="faint small"></p>
         <ul id="results" class="results"></ul>
-        <p class="faint small credit">Search by YouTube · <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a> · <a href="/privacy" target="_blank" rel="noopener">Privacy</a></p>
+        <p class="faint small credit">Search by YouTube · <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a> · <a href="/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="mailto:hello@karaokefun.app?subject=karaokefun%20feedback">Report a problem</a></p>
       </div>
     </section>
 
@@ -98,11 +103,19 @@
             <option value="host">Only me</option>
           </select>
         </div>
+        <div class="setting">
+          <div><strong>Require the QR code to join</strong><p class="faint">Typing the party code isn't enough. Guests must scan the QR code.</p></div>
+          <label class="switch"><input type="checkbox" id="tv-scan"><span></span></label>
+        </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="singers-card">
         <div class="card-head"><h3>Singers tonight</h3></div>
         <ul id="singers" class="singers"></ul>
+        <div id="bans-box" class="hidden">
+          <h4 class="faint">Blocked</h4>
+          <ul id="bans" class="singers"></ul>
+        </div>
       </div>
 
       <div class="card join-card">
@@ -135,6 +148,7 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/common.js"></script>
   <script src="/shortcuts.js"></script>
+  <script src="/cast-sender.js"></script>
   <script src="/console.js"></script>
 </body>
 </html>

@@ -44,7 +44,7 @@ async function openRoom(switchTo) {
     store.set('hostCode', res.code);
     store.set('hostKey', res.hostKey);
     store.set(`hostKey:${res.code}`, res.hostKey);
-    await showLinks(res.code, res.hostKey);
+    await showLinks(res.code, res.hostKey, res.joinToken);
     if (!RECEIVER) CastSender.partyChanged();
     if (switching) toast(`Switched to party ${res.code}. Phones join with the new QR code.`);
     return true;
@@ -54,7 +54,7 @@ async function openRoom(switchTo) {
   }
 }
 
-async function showLinks(code, hostKey) {
+async function showLinks(code, hostKey, joinToken) {
   const { baseUrl } = await fetch('/api/config').then((r) => r.json());
   const joinUrl = `${baseUrl}/r/${code}`;
   const hostUrl = `${joinUrl}#host=${hostKey}`;
@@ -63,9 +63,10 @@ async function showLinks(code, hostKey) {
   const bare = (url) => url.replace(/^https?:\/\//, '');
   $$('.room-code').forEach((n) => (n.textContent = code));
   $$('.join-url').forEach((n) => (n.textContent = bare(joinUrl)));
-  $$('.qr').forEach((img) => (img.src = qr(joinUrl)));
+  // The QR code carries a token that "scan to join" parties require; the typed address doesn't.
+  $$('.qr').forEach((img) => (img.src = qr(joinToken ? `${joinUrl}#j=${joinToken}` : joinUrl)));
   $$('.host-qr').forEach((img) => (img.src = qr(hostUrl)));
-  $$('.audience-qr').forEach((img) => (img.src = qr(audienceUrl)));
+  $$('.audience-qr').forEach((img) => (img.src = qr(joinToken ? `${audienceUrl}#j=${joinToken}` : audienceUrl)));
   $('.audience-url').textContent = bare(audienceUrl);
   $$('.open-console').forEach((a) => (a.href = `/console/${code}`));
 }
@@ -234,14 +235,36 @@ $('#start-btn').addEventListener('click', start);
 // ---- Google Cast ------------------------------------------------------------------
 
 /** Joins the party a sender told us about: a cast message, or #party=CODE&key=KEY for testing. */
-function receiveParty({ code, hostKey } = {}) {
+function receiveParty({ code, hostKey, mode, joinToken } = {}) {
   code = String(code ?? '').toUpperCase();
+  if (mode === 'audience') return showAudience(code, joinToken);
+  hideAudience();
   if (!/^[A-Z]{4}$/.test(code) || !/^[a-f0-9]{16}$/.test(String(hostKey))) return;
   store.set(`hostKey:${code}`, hostKey);
   if (store.get('hostCode') === code && store.get('hostKey') === hostKey && state?.code === code) return;
   store.set('hostCode', code);
   store.set('hostKey', hostKey);
   openRoom(code);
+}
+
+/** A Cast device can also be a second screen: it shows the audience view of the party instead of the TV view. */
+function showAudience(code, joinToken) {
+  if (!/^[A-Z]{4}$/.test(code)) return;
+  let frame = $('#audience-frame');
+  if (!frame) {
+    frame = document.createElement('iframe');
+    frame.id = 'audience-frame';
+    frame.allow = 'autoplay; encrypted-media';
+    document.body.append(frame);
+  }
+  const src = `/a/${code}${/^[a-f0-9]{10}$/.test(String(joinToken)) ? `#j=${joinToken}` : ''}`;
+  if (frame.getAttribute('src') !== src) frame.src = src;
+  // Stop being a TV: no sound or video of our own while the audience view is up.
+  if (playerReady) player.stopVideo();
+  MUSIC.stop();
+}
+function hideAudience() {
+  $('#audience-frame')?.remove();
 }
 
 if (RECEIVER) {
@@ -266,18 +289,35 @@ if (RECEIVER) {
   } else {
     // Testing in a normal browser: /cast#party=CODE&key=KEY
     const hash = new URLSearchParams(location.hash.slice(1));
-    receiveParty({ code: hash.get('party'), hostKey: hash.get('key') });
+    receiveParty({ code: hash.get('party'), hostKey: hash.get('key'), mode: hash.get('mode'), joinToken: hash.get('j') });
   }
 } else {
   CastSender.init({
     party: () => (store.get('hostCode') ? { code: store.get('hostCode'), hostKey: store.get('hostKey') } : null),
-    onChange: setCasting,
+    onChange: (on, device) => setCasting(on, device),
   });
 }
 
 /** While a Google TV has the party, this computer goes quiet so there aren't two TVs playing. */
-function setCasting(on, deviceName) {
+const castChannel = 'BroadcastChannel' in window ? new BroadcastChannel('karaokefun-cast') : null;
+let castDevice = '';
+let castExternal = false; // the cast was started from the host console tab, which owns it
+if (castChannel) {
+  // The host console (another tab on this computer) shows a Stop casting button and can ask us to stop.
+  castChannel.onmessage = (ev) => {
+    const m = ev.data;
+    if (m?.type === 'stop' && casting && !castExternal) CastSender.stop();
+    if (m?.type === 'ask' && casting && !castExternal) castChannel.postMessage({ type: 'state', casting, device: castDevice, from: 'tv' });
+    // The host console (another tab) started a cast: go quiet like we would for our own.
+    if (m?.type === 'state' && m.from === 'console') setCasting(m.casting, m.device, true);
+  };
+}
+
+function setCasting(on, deviceName, external = false) {
   casting = on;
+  castExternal = on && external;
+  castDevice = on ? deviceName : '';
+  if (!external) castChannel?.postMessage({ type: 'state', casting: on, device: castDevice, from: 'tv' });
   $('#casting').classList.toggle('hidden', !on);
   if (on) {
     $('#casting-device').textContent = deviceName;
@@ -293,7 +333,7 @@ function setCasting(on, deviceName) {
     syncMusic();
   }
 }
-$('#stop-casting').addEventListener('click', () => CastSender.stop());
+$('#stop-casting').addEventListener('click', () => (castExternal ? castChannel?.postMessage({ type: 'stop' }) : CastSender.stop()));
 socket.on('player:status', (s) => { castPlaying = s.playing; });
 
 // ---- keyboard ---------------------------------------------------------------------

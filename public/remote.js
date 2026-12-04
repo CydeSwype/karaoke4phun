@@ -10,12 +10,15 @@ if (!clientId) {
 }
 
 // Take the host key out of the URL so it isn't shared by accident, and remember it for this party.
-const hashKey = new URLSearchParams(location.hash.slice(1)).get('host');
-if (hashKey) {
-  store.set(`hostKey:${code}`, hashKey);
-  history.replaceState(null, '', location.pathname);
-}
+const hashParams = new URLSearchParams(location.hash.slice(1));
+const hashKey = hashParams.get('host');
+if (hashKey) store.set(`hostKey:${code}`, hashKey);
+// The QR code also carries a join token, which parties set to "scan to join" require.
+const hashToken = hashParams.get('j');
+if (hashToken) store.set(`joinToken:${code}`, hashToken);
+if (hashKey || hashToken) history.replaceState(null, '', location.pathname);
 const hostKey = store.get(`hostKey:${code}`);
+const joinToken = store.get(`joinToken:${code}`);
 
 const socket = io({ autoConnect: false });
 let state = null;
@@ -34,7 +37,7 @@ $('#code').textContent = code;
 
 async function join(name) {
   try {
-    const res = await call(socket, 'remote:join', { code, clientId, name, hostKey });
+    const res = await call(socket, 'remote:join', { code, clientId, name, hostKey, joinToken });
     store.set('name', res.name);
     joined = true;
     isAdmin = res.isAdmin;
@@ -79,6 +82,19 @@ socket.on('connect', () => {
 });
 socket.on('disconnect', () => toast('Reconnecting to the party…', { error: true }));
 socket.on('room:notice', ({ message }) => toast(message));
+socket.on('me:renamed', ({ name }) => {
+  store.set('name', name);
+  $('#me').textContent = name;
+  toast(`The host changed your name to ${name}`);
+});
+socket.on('room:kicked', ({ banned }) => {
+  joined = false;
+  socket.disconnect(); // no automatic rejoining
+  $('#app').classList.add('hidden');
+  $('#name-screen').classList.add('hidden');
+  $('#kicked').classList.remove('hidden');
+  $('#kicked-note').textContent = banned ? "You can't rejoin this party for a while." : 'You can ask the host to let you back in.';
+});
 socket.on('player:status', (s) => {
   playing = s.playing;
   renderPlayPause();
@@ -183,6 +199,7 @@ function renderHostTab() {
   $('#tv-sidebar').checked = state.display?.sidebar !== false;
   $('#tv-music').checked = state.display?.music !== false;
   $('#tv-control').value = state.display?.control ?? 'singer';
+  $('#tv-scan').checked = !!state.display?.scanToJoin;
   const custom = state.mode === 'custom';
   $('#order-desc').textContent = custom
     ? 'Custom order you set. New songs go to the end.'
@@ -196,11 +213,16 @@ function renderHostTab() {
         .map((s) => `
           <li>
             <strong>${esc(s.name)}${s.guest ? ' <span class="faint">(no phone)</span>' : ''}</strong>
-            <span class="counts">${s.sung} sung · ${s.queued} queued</span>
+            <span class="counts">${s.sung} sung · ${s.queued} queued
+              <button class="btn ghost small" data-rename="${esc(s.id)}" aria-label="Rename ${esc(s.name)}">✎</button>
+              ${s.id === clientId ? '' : `<button class="btn ghost small" data-kick="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">✕</button>`}
+            </span>
             <span class="bar"><i style="width:${Math.round(((s.sung + s.queued) / max) * 100)}%"></i></span>
           </li>`)
         .join('')
     : '<li class="faint">Nobody has joined yet.</li>';
+
+  refreshBans();
 
   const url = `${location.origin}/a/${code}`;
   $('#audience-link').href = url;
@@ -426,6 +448,41 @@ $('#tv-control').addEventListener('change', (ev) =>
 $('#tv-music').addEventListener('change', (ev) =>
   call(socket, 'admin:display', { music: ev.target.checked }).catch((e) => toast(e.message, { error: true })),
 );
+$('#tv-scan').addEventListener('change', (ev) =>
+  call(socket, 'admin:display', { scanToJoin: ev.target.checked }).catch((e) => toast(e.message, { error: true })),
+);
+
+async function refreshBans() {
+  if (!isAdmin) return;
+  try {
+    const { bans } = await call(socket, 'admin:bans');
+    $('#bans-box').classList.toggle('hidden', !bans.length);
+    $('#bans').innerHTML = bans
+      .map((b) => `<li><strong>${esc(b.name)}</strong>
+        <span class="counts">${b.minutesLeft} min left<button class="btn ghost small" data-unban="${esc(b.id)}">Let back in</button></span></li>`)
+      .join('');
+  } catch {}
+}
+
+$('#tab-host').addEventListener('click', async (ev) => {
+  const fail = (e) => toast(e.message, { error: true });
+  const rename = ev.target.closest('[data-rename]');
+  const kick = ev.target.closest('[data-kick]');
+  const unban = ev.target.closest('[data-unban]');
+  if (rename) {
+    const s = state.singers.find((x) => x.id === rename.dataset.rename);
+    const name = prompt('New name', s?.name ?? '');
+    if (name && name.trim()) call(socket, 'admin:rename', { singerId: rename.dataset.rename, name: name.trim() }).catch(fail);
+  } else if (kick) {
+    const s = state.singers.find((x) => x.id === kick.dataset.kick);
+    if (!confirm(`Remove ${s?.name ?? 'this singer'} and their queued songs?`)) return;
+    const ban = confirm('Also block them from rejoining for a few hours?\n\nOK = block, Cancel = just remove');
+    call(socket, 'admin:kick', { singerId: kick.dataset.kick, ban }).then(refreshBans).catch(fail);
+  } else if (unban) {
+    call(socket, 'admin:unban', { banId: unban.dataset.unban }).then(refreshBans).catch(fail);
+  }
+});
+
 $('#fair-btn').addEventListener('click', () => call(socket, 'admin:fair').catch((e) => toast(e.message, { error: true })));
 
 // ---- playback controls ------------------------------------------------------------------

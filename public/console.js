@@ -15,6 +15,8 @@ const hostKey = store.get(`hostKey:${code}`) ?? (code === store.get('hostCode') 
 const socket = io({ autoConnect: false });
 let state = null;
 let joined = false;
+let joinToken = null;
+let joinBase = null;
 let playing = true;
 let playTime = 0;
 let playTimeAt = 0; // when the TV last reported; 0 until it does
@@ -43,7 +45,10 @@ async function join() {
     return;
   }
   try {
-    await call(socket, 'console:join', { code, hostKey });
+    const joined_ = await call(socket, 'console:join', { code, hostKey });
+    joinToken = joined_?.joinToken ?? null;
+    renderJoinQr();
+    renderAudienceLink();
     joined = true;
     setConn('Connected', 'ok');
   } catch (err) {
@@ -158,6 +163,7 @@ function renderSettings() {
   $('#tv-sidebar').checked = state.display?.sidebar !== false;
   $('#tv-music').checked = state.display?.music !== false;
   $('#tv-control').value = state.display?.control ?? 'singer';
+  $('#tv-scan').checked = !!state.display?.scanToJoin;
 }
 
 function renderSingers() {
@@ -168,11 +174,56 @@ function renderSingers() {
         .map((s) => `
           <li>
             <strong>${esc(s.name)}${s.guest ? ' <span class="faint">(no phone)</span>' : ''}</strong>
-            <span class="counts">${s.sung} sung · ${s.queued} queued</span>
+            <span class="counts">${s.sung} sung · ${s.queued} queued
+              <button class="btn ghost small" data-rename="${esc(s.id)}" aria-label="Rename ${esc(s.name)}">✎</button>
+              <button class="btn ghost small" data-kick="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">✕</button>
+            </span>
             <span class="bar"><i style="width:${Math.round(((s.sung + s.queued) / max) * 100)}%"></i></span>
           </li>`)
         .join('')
     : '<li class="faint">Nobody has joined yet.</li>';
+  refreshBans();
+}
+
+async function refreshBans() {
+  if (!joined) return;
+  try {
+    const { bans } = await call(socket, 'admin:bans');
+    $('#bans-box').classList.toggle('hidden', !bans.length);
+    $('#bans').innerHTML = bans
+      .map((b) => `<li><strong>${esc(b.name)}</strong>
+        <span class="counts">${b.minutesLeft} min left <button class="btn ghost small" data-unban="${esc(b.id)}">Let back in</button></span></li>`)
+      .join('');
+  } catch {}
+}
+
+$('#singers-card').addEventListener('click', (ev) => {
+  const rename = ev.target.closest('[data-rename]');
+  const kick = ev.target.closest('[data-kick]');
+  if (rename) {
+    const s = state.singers.find((x) => x.id === rename.dataset.rename);
+    const name = prompt('New name', s?.name ?? '');
+    if (name && name.trim()) call(socket, 'admin:rename', { singerId: rename.dataset.rename, name: name.trim() }).catch(fail);
+  } else if (kick) {
+    const s = state.singers.find((x) => x.id === kick.dataset.kick);
+    if (!confirm(`Remove ${s?.name ?? 'this singer'} and their queued songs?`)) return;
+    const ban = confirm('Also block them from rejoining for a few hours?\n\nOK = block, Cancel = just remove');
+    call(socket, 'admin:kick', { singerId: kick.dataset.kick, ban }).then(refreshBans).catch(fail);
+  }
+});
+$('#bans').addEventListener('click', (ev) => {
+  const unban = ev.target.closest('[data-unban]');
+  if (unban) call(socket, 'admin:unban', { banId: unban.dataset.unban }).then(refreshBans).catch(fail);
+});
+$('#tv-scan').addEventListener('change', (ev) => call(socket, 'admin:display', { scanToJoin: ev.target.checked }).catch(fail));
+
+let audienceBase = null;
+function renderAudienceLink() {
+  if (audienceBase) $('#audience-link').href = joinToken ? `${audienceBase}#j=${joinToken}` : audienceBase;
+}
+function renderJoinQr() {
+  if (!joinBase) return;
+  $('#join-qr').src = `/api/qr?url=${encodeURIComponent(joinToken ? `${joinBase}#j=${joinToken}` : joinBase)}`;
 }
 
 fetch('/api/config')
@@ -180,9 +231,11 @@ fetch('/api/config')
   .then(({ baseUrl, searchEnabled }) => {
     const joinUrl = `${baseUrl}/r/${code}`;
     const audienceUrl = `${baseUrl}/a/${code}`;
-    $('#join-qr').src = `/api/qr?url=${encodeURIComponent(joinUrl)}`;
+    joinBase = joinUrl;
+    renderJoinQr();
     $('#join-url').textContent = joinUrl.replace(/^https?:\/\//, '');
-    $('#audience-link').href = audienceUrl;
+    audienceBase = audienceUrl;
+    renderAudienceLink();
     $('#audience-link').textContent = audienceUrl.replace(/^https?:\/\//, '');
     if (!searchEnabled) {
       $('#q').placeholder = 'Paste a YouTube link';
@@ -462,4 +515,39 @@ document.addEventListener('keydown', (ev) => {
   else if (key === 'r') restart();
   else if (key === 's') toggleSidebar();
   else if (key === 'm') toggleMusic();
+});
+
+// ---- casting ------------------------------------------------------------------------------
+// The console can start a cast itself (it then owns the session and tells the TV tab to go quiet), or stop
+// one the TV tab in another tab started. The two tabs talk over a BroadcastChannel.
+
+const castCh = 'BroadcastChannel' in window ? new BroadcastChannel('karaokefun-cast') : null;
+
+function showCastState(casting, device) {
+  const btn = $('#stop-cast');
+  btn.classList.toggle('hidden', !casting);
+  btn.textContent = device ? `Stop casting to ${device}` : 'Stop casting';
+}
+
+CastSender.init({
+  party: () => (hostKey ? { code, hostKey } : null),
+  onChange: (on, device) => {
+    showCastState(on, device);
+    castCh?.postMessage({ type: 'state', casting: on, device: on ? device : '', from: 'console' });
+  },
+});
+
+if (castCh) {
+  castCh.onmessage = (ev) => {
+    const m = ev.data;
+    if (m?.type === 'state' && m.from === 'tv') showCastState(m.casting, m.device);
+    if (m?.type === 'stop') CastSender.stop(); // a no-op unless this tab holds the session
+  };
+  castCh.postMessage({ type: 'ask' });
+}
+
+$('#stop-cast').addEventListener('click', () => {
+  if (CastSender.active()) CastSender.stop();
+  else castCh?.postMessage({ type: 'stop' });
+  $('#stop-cast').classList.add('hidden');
 });

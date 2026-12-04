@@ -33,6 +33,11 @@ The **H** key on the main TV shows the host QR code and the audience screen's ad
   phone's **Host** tab in Chrome on Android), not Chrome's "Cast tab". The Google TV then runs the TV screen itself, so
   video and sound play smoothly. The computer that cast it shows "Playing on …" and stays quiet. See
   [Google Cast](#google-cast) below.
+- **Cast from the console, and a second cast screen.** The host console has its own Cast button (it tells the TV tab to
+  go quiet), plus a Stop casting button that works whichever tab started the cast. The audience screen (`/a/CODE`) also
+  has a Cast icon in its corner: the receiver then shows the audience view, so a second Cast device can be the crowd
+  screen while the first is the singer's TV. Pick a different device for each. Reloading the audience tab drops its
+  control of that cast (cast again, or stop it from Chrome's cast menu).
 - **Trying it on one laptop.** Open `/host` in one window and click **Start the party**. Open the join link in a
   phone-sized second window (or on your real phone) to queue songs. Only the `/host` window plays sound unless you turn
   sound on in an audience window.
@@ -57,6 +62,8 @@ The **H** key on the main TV shows the host QR code and the audience screen's ad
 - Show or hide the main TV's queue sidebar (for example, a clean full-screen video on the real TV).
 - Turn the between-song music on or off.
 - Choose who can pause, restart and skip: **the singer** (default) or **only the host**. Other guests never can.
+- Rename a guest (for an offensive name) or remove them. Removal can also block that device for 3 hours (and its network too, unless it shares the host's network, since most guests do). Blocked guests can be let back in.
+- Turn on **Require the QR code to join**: typing the party code isn't enough, guests must scan the TV's QR code (which carries a secret token).
 - Get the audience screen's link.
 
 **The main TV**
@@ -121,7 +128,7 @@ The host link carries a secret key (`#host=…`). The phone remembers it and rem
 
 Set `ADMIN_PASSWORD` to turn on the admin page at `/admin`: live parties and phones, YouTube quota used today, and a history view for spotting growth or abuse. Stats are counts and one-way hashes only (no names, songs or raw IP addresses).
 
-Parties live in memory. If the server restarts, the TV gets the same party code back and phones reconnect, but the queue starts empty.
+Parties are saved to `data/rooms.json` (queue, singers, settings; file mode 600), so a restart or deploy keeps the party and phones reconnect. Parties idle for about 12 hours are dropped. Join attempts are rate-limited per network address (failed tries are limited harder).
 
 ## Google Cast
 

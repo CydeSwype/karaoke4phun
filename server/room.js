@@ -11,6 +11,9 @@ export function makeRoomCode(taken = new Set()) {
 }
 
 export const isHostKey = (k) => /^[a-f0-9]{16}$/.test(String(k ?? ''));
+export const isJoinToken = (t) => /^[a-f0-9]{10}$/.test(String(t ?? ''));
+
+export const BAN_MS = 3 * 60 * 60 * 1000; // bans end on their own: phones share addresses, and people calm down
 
 /**
  * One karaoke party. By default songs play in a fair rotation: every singer gets one
@@ -25,7 +28,11 @@ export class Room {
     this.singers = new Map(); // id -> { id, name, turnKey, sung }
     this.pending = []; // in 'fair' mode: the order songs were added; in 'custom' mode: play order
     this.mode = 'fair';
-    this.display = { sidebar: true, music: true, control: 'singer' }; // TV options and who may pause/skip ('host' | 'singer'); set from the host's phone
+    // TV options, who may pause/skip ('host' | 'singer'), and whether joining needs the QR code (scanToJoin); set by the host
+    this.display = { sidebar: true, music: true, control: 'singer', scanToJoin: false };
+    this.joinToken = randomBytes(5).toString('hex'); // carried by the QR code; needed to join when scanToJoin is on
+    this.bans = []; // { id, clientId, ipHash, name, until }
+    this.tvIpHash = null;
     this.nowPlaying = null;
     this.history = [];
     this.clock = 0; // increases every time someone takes a turn or joins the rotation
@@ -40,10 +47,97 @@ export class Room {
   upsertSinger(id, name) {
     const clean = String(name ?? '').trim().slice(0, 24) || 'Singer';
     const existing = this.singers.get(id);
-    if (existing) existing.name = clean;
-    else this.singers.set(id, { id, name: clean, turnKey: null, sung: 0 });
+    if (existing) {
+      if (!existing.nameLocked) existing.name = clean; // a name the host changed stays changed
+    } else this.singers.set(id, { id, name: clean, turnKey: null, sung: 0 });
     this.touch();
     return this.singers.get(id);
+  }
+
+  /** The host changes a singer's name (for example an offensive one). The phone can't change it back. */
+  renameSinger(id, name) {
+    const singer = this.singers.get(id);
+    if (!singer) throw new Error('That person is no longer in the party');
+    const clean = String(name ?? '').trim().slice(0, 24);
+    if (!clean) throw new Error('Enter a name');
+    singer.name = clean;
+    singer.nameLocked = true;
+    this.touch();
+    return singer;
+  }
+
+  /** Takes someone out of the party along with their queued songs. If they're singing now, the song is skipped. */
+  removeSinger(id) {
+    if (!this.singers.has(id)) return false;
+    this.pending = this.pending.filter((e) => e.singerId !== id);
+    if (this.nowPlaying?.singerId === id) this.advance();
+    this.singers.delete(id);
+    this.touch();
+    return true;
+  }
+
+  // ---- bans ---------------------------------------------------------------------
+
+  pruneBans(now = Date.now()) {
+    this.bans = this.bans.filter((b) => b.until > now);
+  }
+
+  /** Blocks a device (and its network address, when given) from rejoining for a few hours. */
+  addBan({ clientId, ipHash, name }, now = Date.now()) {
+    this.pruneBans(now);
+    const ban = { id: randomUUID(), clientId: clientId ?? null, ipHash: ipHash ?? null, name: String(name ?? 'Someone').slice(0, 24), until: now + BAN_MS };
+    this.bans.push(ban);
+    this.touch();
+    return ban;
+  }
+
+  removeBan(id) {
+    const before = this.bans.length;
+    this.bans = this.bans.filter((b) => b.id !== id);
+    return this.bans.length < before;
+  }
+
+  isBanned({ clientId, ipHash }, now = Date.now()) {
+    return this.bans.some((b) => b.until > now && ((clientId && b.clientId === clientId) || (ipHash && b.ipHash && b.ipHash === ipHash)));
+  }
+
+  // ---- saving across restarts ---------------------------------------------------
+
+  toJSON() {
+    return {
+      code: this.code,
+      hostKey: this.hostKey,
+      singers: [...this.singers.values()],
+      pending: this.pending,
+      mode: this.mode,
+      display: this.display,
+      joinToken: this.joinToken,
+      bans: this.bans,
+      tvIpHash: this.tvIpHash,
+      nowPlaying: this.nowPlaying,
+      history: this.history.slice(0, 50),
+      clock: this.clock,
+      joiners: this.joiners,
+      lastActivity: this.lastActivity,
+    };
+  }
+
+  static fromJSON(data) {
+    const room = new Room(String(data.code), data.hostKey);
+    for (const s of data.singers ?? []) room.singers.set(s.id, { ...s });
+    room.pending = data.pending ?? [];
+    room.mode = data.mode === 'custom' ? 'custom' : 'fair';
+    room.display = { ...room.display, ...(data.display ?? {}) };
+    if (isJoinToken(data.joinToken)) room.joinToken = data.joinToken;
+    room.bans = data.bans ?? [];
+    room.tvIpHash = data.tvIpHash ?? null;
+    room.nowPlaying = data.nowPlaying ?? null;
+    room.history = data.history ?? [];
+    room.clock = data.clock ?? 0;
+    room.joiners = data.joiners ?? 0;
+    room.lastActivity = data.lastActivity ?? Date.now();
+    room.pruneBans();
+    return room;
   }
 
   addSong(singerId, video) {

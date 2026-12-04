@@ -3,7 +3,7 @@ import path from 'node:path';
 
 const API = 'https://www.googleapis.com/youtube/v3';
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const CACHE_FILE = path.resolve('data/search-cache.json');
+const CACHE_FILE = path.resolve(process.env.DATA_DIR || 'data', 'search-cache.json');
 
 // Searches cost 100 of the default 10,000 daily quota units, so cache them on disk.
 const cache = new Map();

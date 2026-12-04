@@ -28,7 +28,8 @@ function sample(x, y) {
   return null;
 }
 
-function render(size) {
+// zoom > 1 crops in on the mic so it stays readable at favicon sizes (the app icons leave room for maskable cropping).
+function render(size, zoom = 1) {
   const px = Buffer.alloc(size * size * 3);
   const SS = 3; // supersampling for smooth edges
   for (let j = 0; j < size; j++) {
@@ -36,8 +37,8 @@ function render(size) {
       let r = 0, g = 0, b = 0;
       for (let sj = 0; sj < SS; sj++) {
         for (let si = 0; si < SS; si++) {
-          const x = ((i + (si + 0.5) / SS) / size) * 512;
-          const y = ((j + (sj + 0.5) / SS) / size) * 512;
+          const x = (((i + (si + 0.5) / SS) / size) * 512 - 256) / zoom + 256;
+          const y = (((j + (sj + 0.5) / SS) / size) * 512 - 258) / zoom + 258;
           const c = sample(x, y) ?? BG;
           r += c[0]; g += c[1]; b += c[2];
         }
@@ -66,8 +67,8 @@ const chunk = (type, data) => {
   return Buffer.concat([len, body, crc]);
 };
 
-function png(size) {
-  const raw = render(size);
+function png(size, zoom = 1) {
+  const raw = render(size, zoom);
   const rows = Buffer.alloc((size * 3 + 1) * size);
   for (let y = 0; y < size; y++) raw.copy(rows, y * (size * 3 + 1) + 1, y * size * 3, (y + 1) * size * 3);
   const ihdr = Buffer.alloc(13);
@@ -75,7 +76,26 @@ function png(size) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(rows, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
 
+// favicon.ico: an ICO container holding PNG images (every current browser reads these).
+function ico(sizes) {
+  const images = sizes.map((n) => png(n, 1.5));
+  const head = Buffer.alloc(6);
+  head.writeUInt16LE(1, 2); head.writeUInt16LE(images.length, 4);
+  let offset = 6 + 16 * images.length;
+  const dir = images.map((img, i) => {
+    const e = Buffer.alloc(16);
+    e[0] = sizes[i]; e[1] = sizes[i]; e.writeUInt16LE(1, 4); e.writeUInt16LE(32, 6);
+    e.writeUInt32LE(img.length, 8); e.writeUInt32LE(offset, 12);
+    offset += img.length;
+    return e;
+  });
+  return Buffer.concat([head, ...dir, ...images]);
+}
+
 fs.mkdirSync('public/icons', { recursive: true });
+fs.writeFileSync('public/icons/favicon-32.png', png(32, 1.5));
+fs.writeFileSync('public/favicon.ico', ico([16, 32, 48]));
+console.log('wrote favicon-32.png, favicon.ico');
 for (const [name, size] of [['icon-192.png', 192], ['icon-512.png', 512], ['apple-touch-icon.png', 180]]) {
   fs.writeFileSync(`public/icons/${name}`, png(size));
   console.log('wrote', name);

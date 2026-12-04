@@ -19,9 +19,23 @@ const WAITING_HINT_MS = 15_000;
 
 $('#code').textContent = code;
 
+// An audience link from the host carries the join token, so its QR code still works when the party
+// is set to "scan to join". The server only hands the token back if it matches.
+const hashToken = new URLSearchParams(location.hash.slice(1)).get('j');
+let joinToken = hashToken || null;
+let joinBase = null;
+if (hashToken) history.replaceState(null, '', location.pathname);
+function renderQr() {
+  if (!joinBase) return;
+  const url = joinToken ? `${joinBase}#j=${joinToken}` : joinBase;
+  $$('.qr').forEach((img) => (img.src = `/api/qr?url=${encodeURIComponent(url)}`));
+}
+
 socket.on('connect', async () => {
   try {
-    await call(socket, 'audience:join', { code });
+    const res = await call(socket, 'audience:join', { code, joinToken });
+    joinToken = res?.joinToken ?? null;
+    renderQr();
   } catch (err) {
     toast(`${err.message}. Check the address on the main TV (press H there).`, { error: true, ms: 10000 });
   }
@@ -41,7 +55,8 @@ fetch('/api/config')
   .then((r) => r.json())
   .then(({ baseUrl }) => {
     const joinUrl = `${baseUrl}/r/${code}`;
-    $$('.qr').forEach((img) => (img.src = `/api/qr?url=${encodeURIComponent(joinUrl)}`));
+    joinBase = joinUrl;
+    renderQr();
     $('.join-url').textContent = joinUrl.replace(/^https?:\/\//, '');
   });
 
@@ -148,6 +163,12 @@ soundBtn.addEventListener('click', () => {
   muted ? player.mute() : player.unMute();
   soundBtn.textContent = muted ? '🔇 Sound off' : '🔊 Sound on';
 });
+
+// ---- show this screen on another Cast device ------------------------------------------------
+// Only from a normal tab (not when this page is itself running inside a Cast receiver).
+if (window.top === window) {
+  CastSender.init({ as: 'audience', party: () => ({ code, mode: 'audience', joinToken }) });
+}
 
 Shortcuts.init([['F', 'Fullscreen']]);
 document.addEventListener('keydown', (ev) => {
