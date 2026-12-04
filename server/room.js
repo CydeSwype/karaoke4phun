@@ -33,6 +33,7 @@ export class Room {
     this.joinToken = randomBytes(5).toString('hex'); // carried by the QR code; needed to join when scanToJoin is on
     this.bans = []; // { id, clientId, ipHash, name, until }
     this.tvIpHash = null;
+    this.screenOnline = false; // a singer screen (TV page, Cast receiver or TV window) is up; not saved
     this.nowPlaying = null;
     this.history = [];
     this.clock = 0; // increases every time someone takes a turn or joins the rotation
@@ -110,6 +111,7 @@ export class Room {
       singers: [...this.singers.values()],
       pending: this.pending,
       mode: this.mode,
+      screenOnline: this.screenOnline,
       display: this.display,
       joinToken: this.joinToken,
       bans: this.bans,

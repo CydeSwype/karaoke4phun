@@ -41,6 +41,20 @@ setApiCallHook((endpoint) => stats.count(endpoint === 'search' ? 'apiSearches' :
 
 // Who is connected to which party right now: socket id -> { code, role }.
 const presence = new Map();
+// Sockets that are actually acting as a singer screen (not just a TV page that is open but idle or casting).
+const screenSockets = new Map(); // socket.id -> room code
+
+/** Recomputes whether a room has a singer screen. With none, songs wait and any old playback report is dropped. */
+function updateScreen(room) {
+  const online = [...screenSockets.values()].includes(room.code);
+  if (online === room.screenOnline) return;
+  room.screenOnline = online;
+  if (!online && room.playback) {
+    room.playback = null;
+    io.to(room.code).emit('player:status', { entryId: null, playing: false });
+  }
+  broadcast(room);
+}
 const connected = (code) => {
   const n = { tv: 0, remotes: 0, audience: 0 };
   for (const p of presence.values()) {
@@ -200,6 +214,9 @@ io.on('connection', (socket) => {
     // recreate it under the same code and key so phones, including the host's, keep working.
     // strict: the host typed this code, so say if it's taken instead of picking another one.
     const wanted = String(code ?? '').toUpperCase();
+    const previous = room;
+    const wasScreen = screenSockets.delete(socket.id); // switching parties: it must say again that it's a screen
+    if (wasScreen && previous) updateScreen(previous);
     const existing = rooms.get(wanted);
     if (strict && !/^[A-Z]{4}$/.test(wanted)) throw new Error('A party code is 4 letters');
     if (strict && existing && existing.hostKey !== hostKey) throw new Error(`Party ${wanted} is already running on another TV. Pick a different code.`);
@@ -431,7 +448,18 @@ io.on('connection', (socket) => {
     if (room.playback.playing) noteActivity(room); // a song playing counts as the party being active
   });
 
-  socket.on('disconnect', () => presence.delete(socket.id));
+  // The TV page says whether it is really the singer screen right now (started, not handed to a Cast device).
+  socket.on('screen:ready', ({ ready } = {}) => {
+    if (role !== 'tv' || !room) return;
+    if (ready) screenSockets.set(socket.id, room.code);
+    else screenSockets.delete(socket.id);
+    updateScreen(room);
+  });
+
+  socket.on('disconnect', () => {
+    presence.delete(socket.id);
+    if (screenSockets.delete(socket.id) && room) updateScreen(room);
+  });
 });
 
 mountAdmin({ app, io, getLive, getHistory: (opts) => stats.history(opts) });
