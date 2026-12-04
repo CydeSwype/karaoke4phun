@@ -53,15 +53,17 @@ test('by default only the singer, the host and the TV can pause and skip', async
   assert.equal((await call(singer, 'song:skip', {})).ok, true);
 });
 
-test('the host can limit control to themselves or open it to everyone', async () => {
+test('the host can limit control to themselves, and no setting lets other guests in', async () => {
   const { host, singer, other } = await party();
-  assert.equal((await call(other, 'admin:display', { control: 'everyone' })).ok, false); // not the host
+  assert.equal((await call(other, 'admin:display', { control: 'host' })).ok, false); // not the host
   assert.equal((await call(host, 'admin:display', { control: 'bogus' })).ok, false);
+  assert.equal((await call(host, 'admin:display', { control: 'everyone' })).ok, false); // not an option
 
   await call(host, 'admin:display', { control: 'host' });
   assert.equal((await call(singer, 'player:command', { action: 'pause' })).ok, false);
   assert.equal((await call(host, 'player:command', { action: 'pause' })).ok, true);
 
-  await call(host, 'admin:display', { control: 'everyone' });
-  assert.equal((await call(other, 'player:command', { action: 'play' })).ok, true);
+  await call(host, 'admin:display', { control: 'singer' });
+  assert.equal((await call(singer, 'player:command', { action: 'play' })).ok, true);
+  assert.equal((await call(other, 'player:command', { action: 'play' })).ok, false);
 });

@@ -108,10 +108,10 @@ function renderNow() {
   if (now) $('#now-thumb').src = now.thumbnail;
 }
 
-// Mirrors the server's rule: the host, or the current singer (or anyone, if the host allows it).
+// Mirrors the server's rule: the host, or the current singer unless the host limited it to themselves.
 function canControl() {
   const mode = state?.display?.control ?? 'singer';
-  return isAdmin || mode === 'everyone' || (mode === 'singer' && state?.nowPlaying?.singerId === clientId);
+  return isAdmin || (mode === 'singer' && state?.nowPlaying?.singerId === clientId);
 }
 
 function renderPlayPause() {
