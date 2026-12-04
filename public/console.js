@@ -1,0 +1,465 @@
+// The host console: the host's laptop view. Everything the host phone can do (run the queue, add songs for
+// anyone, swap versions, change what the TV shows) laid out for a big screen with a keyboard.
+
+const code = location.pathname.split('/').filter(Boolean).pop()?.toUpperCase() ?? '';
+
+// Same host-key handling as the phone: take it out of the URL, remember it for this party. The TV page on this
+// computer has already stored it, so opening the console from there needs no key in the address at all.
+const hashKey = new URLSearchParams(location.hash.slice(1)).get('host');
+if (hashKey) {
+  store.set(`hostKey:${code}`, hashKey);
+  history.replaceState(null, '', location.pathname);
+}
+const hostKey = store.get(`hostKey:${code}`) ?? (code === store.get('hostCode') ? store.get('hostKey') : null);
+
+const socket = io({ autoConnect: false });
+let state = null;
+let joined = false;
+let playing = true;
+let playTime = 0;
+let playTimeAt = 0; // when the TV last reported; 0 until it does
+let lastResults = [];
+let replacing = null; // queue entry whose video is being swapped
+let previewing = null; // { video, actionLabel }
+let dragId = null;
+const addedIds = new Set();
+const fail = (e) => toast(e.message, { error: true });
+
+$('#code').textContent = code;
+document.title = `karaokefun · Host console · ${code}`;
+
+// ---- connection -----------------------------------------------------------------
+
+function setConn(text, kind) {
+  const el = $('#conn');
+  el.textContent = text;
+  el.className = `conn ${kind}`;
+}
+
+async function join() {
+  if (!hostKey) {
+    setConn('No host key', 'bad');
+    toast('Open the console from the TV page on this computer, or use the host link.', { error: true, ms: 8000 });
+    return;
+  }
+  try {
+    await call(socket, 'console:join', { code, hostKey });
+    joined = true;
+    setConn('Connected', 'ok');
+  } catch (err) {
+    setConn('Not connected', 'bad');
+    toast(err.message, { error: true, ms: 6000 });
+    // The TV page may not have reopened the party after a server restart yet, so keep trying.
+    setTimeout(() => socket.connected && join(), 3000);
+  }
+}
+
+socket.on('connect', join);
+socket.on('disconnect', () => setConn('Reconnecting…', 'bad'));
+socket.on('room:notice', ({ message }) => toast(message));
+socket.on('player:status', (s) => {
+  playing = s.playing;
+  playTime = s.time + (s.age ?? 0);
+  playTimeAt = Date.now();
+  renderPlayPause();
+});
+socket.on('room:state', (s) => {
+  state = s;
+  if (replacing && !s.upcoming.some((e) => e.id === replacing.id)) stopReplacing();
+  render();
+});
+socket.connect();
+
+// ---- rendering ------------------------------------------------------------------
+
+function render() {
+  renderNow();
+  renderQueue();
+  renderHistory();
+  renderForSinger();
+  renderSettings();
+  renderSingers();
+}
+
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+
+function renderNow() {
+  const now = state.nowPlaying;
+  $('#now-card').classList.toggle('empty', !now);
+  $('#now-singer').textContent = now ? now.singerName : 'Nobody yet';
+  $('#now-title').textContent = now ? cleanTitle(now.title) : 'Add a song to get things going';
+  if (now) $('#now-thumb').src = now.thumbnail;
+  $$('#controls button').forEach((b) => (b.disabled = !now));
+  renderTime();
+}
+
+function renderTime() {
+  const now = state?.nowPlaying;
+  if (!now || !playTimeAt) return void ($('#now-time').textContent = ''); // nothing reported by the TV yet
+  const t = playing ? playTime + (Date.now() - playTimeAt) / 1000 : playTime;
+  const total = now.duration ? ` / ${mmss(now.duration)}` : '';
+  $('#now-time').textContent = `${playing ? 'Playing' : 'Paused'} · ${mmss(Math.max(0, t))}${total}`;
+}
+setInterval(renderTime, 1000);
+
+function renderPlayPause() {
+  const btn = $('#playpause');
+  btn.textContent = playing ? '❚❚' : '▶';
+  btn.title = playing ? 'Pause (Space)' : 'Play (Space)';
+  btn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  renderTime();
+}
+
+function renderQueue() {
+  const list = state.upcoming;
+  $('#queue').innerHTML = list
+    .map((e, i) => `
+      <li draggable="true" data-id="${esc(e.id)}">
+        <span class="n">${i + 1}</span>
+        <img class="thumb" src="${esc(e.thumbnail)}" alt="Preview" data-act="preview" loading="lazy" draggable="false">
+        <div><div class="who">${esc(e.singerName)}</div><div class="what clamp">${esc(cleanTitle(e.title))}</div></div>
+        <div class="row-actions">
+          <button data-act="top" title="Play next" aria-label="Play next" ${i === 0 ? 'disabled' : ''}>⤒</button>
+          <button data-act="up" title="Move up" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>▲</button>
+          <button data-act="down" title="Move down" aria-label="Move down" ${i === list.length - 1 ? 'disabled' : ''}>▼</button>
+          <button data-act="replace" title="Change version" aria-label="Change version">⇄</button>
+          <button data-act="remove" class="danger" title="Remove" aria-label="Remove">✕</button>
+        </div>
+      </li>`)
+    .join('');
+  $('#queue-empty').classList.toggle('hidden', list.length > 0);
+  $('#queue-count').textContent = list.length ? `· ${list.length}` : '';
+  const custom = state.mode === 'custom';
+  $('#fair-btn').classList.toggle('hidden', !custom);
+  $('#order-note').textContent = custom ? 'Custom order: new songs go to the end.' : 'Fair rotation: one song per singer per round.';
+}
+
+function renderHistory() {
+  const h = state.history ?? [];
+  $('#history-card').classList.toggle('hidden', h.length === 0);
+  $('#history').innerHTML = h.map((e) => `<li><strong>${esc(e.singerName)}</strong> · ${esc(cleanTitle(e.title))}</li>`).join('');
+}
+
+function renderForSinger() {
+  $('#for-row').classList.toggle('hidden', Boolean(replacing));
+  const sel = $('#for-singer');
+  const current = sel.value;
+  const singers = [...state.singers].sort((a, b) => a.name.localeCompare(b.name));
+  sel.innerHTML = [
+    '<option value="">Choose a singer…</option>',
+    ...singers.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}${s.guest ? ' (no phone)' : ''}</option>`),
+    '<option value="new">Someone new…</option>',
+  ].join('');
+  sel.value = [...sel.options].some((o) => o.value === current) ? current : '';
+  $('#new-singer').classList.toggle('hidden', sel.value !== 'new');
+}
+
+function renderSettings() {
+  $('#tv-sidebar').checked = state.display?.sidebar !== false;
+  $('#tv-music').checked = state.display?.music !== false;
+  $('#tv-control').value = state.display?.control ?? 'singer';
+}
+
+function renderSingers() {
+  const singers = [...state.singers].sort((a, b) => b.sung + b.queued - (a.sung + a.queued) || a.name.localeCompare(b.name));
+  const max = Math.max(1, ...singers.map((s) => s.sung + s.queued));
+  $('#singers').innerHTML = singers.length
+    ? singers
+        .map((s) => `
+          <li>
+            <strong>${esc(s.name)}${s.guest ? ' <span class="faint">(no phone)</span>' : ''}</strong>
+            <span class="counts">${s.sung} sung · ${s.queued} queued</span>
+            <span class="bar"><i style="width:${Math.round(((s.sung + s.queued) / max) * 100)}%"></i></span>
+          </li>`)
+        .join('')
+    : '<li class="faint">Nobody has joined yet.</li>';
+}
+
+fetch('/api/config')
+  .then((r) => r.json())
+  .then(({ baseUrl, searchEnabled }) => {
+    const joinUrl = `${baseUrl}/r/${code}`;
+    const audienceUrl = `${baseUrl}/a/${code}`;
+    $('#join-qr').src = `/api/qr?url=${encodeURIComponent(joinUrl)}`;
+    $('#join-url').textContent = joinUrl.replace(/^https?:\/\//, '');
+    $('#audience-link').href = audienceUrl;
+    $('#audience-link').textContent = audienceUrl.replace(/^https?:\/\//, '');
+    if (!searchEnabled) {
+      $('#q').placeholder = 'Paste a YouTube link';
+      $('#search-hint').textContent = 'Search isn’t set up on this server yet. Paste a YouTube link instead.';
+      $('#karaoke-only').closest('label').classList.add('hidden');
+    }
+  });
+
+// ---- playback -------------------------------------------------------------------
+
+const toggleMusic = () => state && call(socket, 'admin:display', { music: state.display?.music === false }).catch(fail);
+const toggleSidebar = () => state && call(socket, 'admin:display', { sidebar: state.display?.sidebar === false }).catch(fail);
+const togglePlay = () => {
+  if (!state?.nowPlaying) return;
+  playing = !playing; // optimistic; the TV confirms with player:status
+  renderPlayPause();
+  call(socket, 'player:command', { action: playing ? 'play' : 'pause' }).catch(fail);
+};
+const restart = () => state?.nowPlaying && call(socket, 'player:command', { action: 'restart' }).catch(fail);
+const skip = () => {
+  const now = state?.nowPlaying;
+  if (now && confirm(`Skip ${now.singerName}'s song?`)) call(socket, 'song:skip', { entryId: now.id }).catch(fail);
+};
+
+$('#controls').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('button');
+  if (!btn) return;
+  if (btn.id === 'playpause') togglePlay();
+  else if (btn.dataset.cmd === 'skip') skip();
+  else if (btn.dataset.cmd === 'restart') restart();
+});
+
+$('#tv-sidebar').addEventListener('change', (ev) => call(socket, 'admin:display', { sidebar: ev.target.checked }).catch(fail));
+$('#tv-music').addEventListener('change', (ev) => call(socket, 'admin:display', { music: ev.target.checked }).catch(fail));
+$('#tv-control').addEventListener('change', (ev) => call(socket, 'admin:display', { control: ev.target.value }).catch(fail));
+$('#fair-btn').addEventListener('click', () => call(socket, 'admin:fair').catch(fail));
+
+// ---- queue: buttons and drag to reorder -----------------------------------------------
+
+$('#queue').addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-act]');
+  const id = btn?.closest('li')?.dataset.id;
+  const idx = state.upcoming.findIndex((e) => e.id === id);
+  const entry = state.upcoming[idx];
+  if (!entry || btn.disabled) return;
+  const act = btn.dataset.act;
+  if (act === 'preview') openPreview(entry, null);
+  else if (act === 'replace') startReplacing(entry);
+  else if (act === 'remove') {
+    if (confirm(`Remove ${entry.singerName}'s song “${cleanTitle(entry.title)}”?`)) call(socket, 'song:remove', { entryId: id }).catch(fail);
+  } else {
+    const toIndex = act === 'top' ? 0 : idx + (act === 'up' ? -1 : 1);
+    call(socket, 'admin:move', { entryId: id, toIndex }).catch(fail);
+  }
+});
+
+const clearDropMarks = () => $$('#queue li').forEach((li) => li.classList.remove('dragging', 'drop-before', 'drop-after'));
+$('#queue').addEventListener('dragstart', (ev) => {
+  const li = ev.target.closest('li');
+  if (!li) return;
+  dragId = li.dataset.id;
+  ev.dataTransfer.effectAllowed = 'move';
+  ev.dataTransfer.setData('text/plain', dragId);
+  li.classList.add('dragging');
+});
+$('#queue').addEventListener('dragover', (ev) => {
+  const li = ev.target.closest('li');
+  if (!dragId || !li || li.dataset.id === dragId) return;
+  ev.preventDefault();
+  const after = ev.clientY > li.getBoundingClientRect().top + li.offsetHeight / 2;
+  $$('#queue li').forEach((x) => x.classList.remove('drop-before', 'drop-after'));
+  li.classList.add(after ? 'drop-after' : 'drop-before');
+});
+$('#queue').addEventListener('drop', (ev) => {
+  const li = ev.target.closest('li');
+  if (!dragId || !li) return;
+  ev.preventDefault();
+  const list = state.upcoming;
+  const from = list.findIndex((e) => e.id === dragId);
+  let to = list.findIndex((e) => e.id === li.dataset.id);
+  if (ev.clientY > li.getBoundingClientRect().top + li.offsetHeight / 2) to += 1;
+  if (from < to) to -= 1; // the dragged song leaves its old slot first
+  const id = dragId;
+  dragId = null;
+  clearDropMarks();
+  if (to !== from) call(socket, 'admin:move', { entryId: id, toIndex: to }).catch(fail);
+});
+$('#queue').addEventListener('dragend', () => {
+  dragId = null;
+  clearDropMarks();
+});
+
+// ---- search and adding songs ------------------------------------------------------------
+
+$('#karaoke-only').checked = store.get('karaokeOnly') !== '0';
+$('#karaoke-only').addEventListener('change', (ev) => store.set('karaokeOnly', ev.target.checked ? '1' : '0'));
+$('#for-singer').addEventListener('change', () => {
+  $('#new-singer').classList.toggle('hidden', $('#for-singer').value !== 'new');
+  if ($('#for-singer').value === 'new') $('#new-singer').focus();
+});
+
+async function runSearch(q) {
+  $('#results').innerHTML = '<li class="faint" style="display:block;cursor:default">Searching…</li>';
+  try {
+    const karaoke = $('#karaoke-only').checked ? '1' : '0';
+    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&karaoke=${karaoke}`);
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error || 'Search failed');
+    lastResults = body.results;
+    if (!lastResults.length) {
+      $('#results').innerHTML = '<li class="faint" style="display:block;cursor:default">No results. Try different words, or turn off “Karaoke versions only”.</li>';
+      return;
+    }
+    renderResults();
+  } catch (err) {
+    $('#results').innerHTML = '';
+    fail(err);
+  }
+}
+
+function renderResults() {
+  const label = replacing ? 'Use this' : 'Add';
+  $('#results').innerHTML = lastResults
+    .map((v, i) => {
+      const added = !replacing && addedIds.has(v.videoId);
+      const meta = [v.channel, fmtDuration(v.duration)].filter(Boolean).join(' · ');
+      return `
+        <li data-preview="${i}">
+          <img class="thumb" src="${esc(v.thumbnail)}" alt="Preview" loading="lazy">
+          <div><div class="r-title clamp">${esc(v.title)}</div><div class="r-meta">${esc(meta)} · click to preview</div></div>
+          <button class="btn small${added ? ' added' : ''}" data-add="${i}">${added ? 'Added' : label}</button>
+        </li>`;
+    })
+    .join('');
+}
+
+$('#search-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const q = $('#q').value.trim();
+  if (q) runSearch(q);
+});
+
+/** Who a new song is for: { id } or { name }, or null (with a message) if the host hasn't picked yet. */
+function chosenSinger() {
+  const v = $('#for-singer').value;
+  if (!v) {
+    toast('Choose who this song is for first.', { error: true });
+    $('#for-singer').focus();
+    return null;
+  }
+  if (v === 'new') {
+    const name = $('#new-singer').value.trim();
+    if (!name) {
+      toast('Type the new singer’s name.', { error: true });
+      $('#new-singer').focus();
+      return null;
+    }
+    return { name };
+  }
+  return { id: v };
+}
+
+async function addVideo(video) {
+  if (replacing) return replaceWith(video);
+  const forSinger = chosenSinger();
+  if (!forSinger) return false;
+  try {
+    const { position, singerName } = await call(socket, 'song:add', { video, forSinger });
+    addedIds.add(video.videoId);
+    toast(position === 0 ? `Playing now for ${singerName} 🎤` : `Added for ${singerName}: #${position} in line`);
+    if (forSinger.name) $('#new-singer').value = ''; // they exist now; pick them from the list next time
+    renderResults();
+    return true;
+  } catch (err) {
+    fail(err);
+    return false;
+  }
+}
+
+$('#results').addEventListener('click', async (ev) => {
+  const btn = ev.target.closest('[data-add]');
+  if (btn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    if (!(await addVideo(lastResults[Number(btn.dataset.add)]))) btn.disabled = false;
+    return;
+  }
+  const row = ev.target.closest('[data-preview]');
+  if (row) openPreview(lastResults[Number(row.dataset.preview)], replacing ? 'Use this version' : 'Add to queue');
+});
+
+// ---- replacing a queued song's version ----------------------------------------------------
+
+function startReplacing(entry) {
+  replacing = entry;
+  $('#replace-what').textContent = `${cleanTitle(entry.title)} (${entry.singerName})`;
+  $('#replace-banner').classList.remove('hidden');
+  $('#add-title').textContent = 'Change version';
+  renderForSinger();
+  $('#q').value = cleanTitle(entry.title);
+  runSearch($('#q').value);
+}
+
+function stopReplacing() {
+  replacing = null;
+  $('#replace-banner').classList.add('hidden');
+  $('#add-title').textContent = 'Add a song';
+  if (state) renderForSinger();
+  renderResults();
+}
+
+async function replaceWith(video) {
+  try {
+    await call(socket, 'song:replace', { entryId: replacing.id, video });
+    toast(`Swapped in the new version for ${replacing.singerName}`);
+    stopReplacing();
+    return true;
+  } catch (err) {
+    fail(err);
+    return false;
+  }
+}
+$('#replace-cancel').addEventListener('click', stopReplacing);
+
+// ---- preview ----------------------------------------------------------------------------
+
+function openPreview(video, actionLabel) {
+  previewing = { video, actionLabel };
+  const src = `https://www.youtube.com/embed/${encodeURIComponent(video.videoId)}?autoplay=1&rel=0`;
+  $('#preview-frame').innerHTML = `<iframe src="${src}" title="Preview" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+  $('#preview-title').textContent = video.title;
+  $('#preview-meta').textContent = [video.channel, fmtDuration(video.duration)].filter(Boolean).join(' · ');
+  $('#preview-action').textContent = actionLabel ?? '';
+  $('#preview-action').classList.toggle('hidden', !actionLabel);
+  $('#preview').classList.remove('hidden');
+}
+
+function closePreview() {
+  previewing = null;
+  $('#preview-frame').innerHTML = ''; // stops playback
+  $('#preview').classList.add('hidden');
+}
+$('#preview-close').addEventListener('click', closePreview);
+$('#preview').addEventListener('click', (ev) => ev.target.id === 'preview' && closePreview());
+$('#preview-action').addEventListener('click', async () => {
+  if (await addVideo(previewing.video)) closePreview();
+});
+
+// ---- keyboard -----------------------------------------------------------------------------
+
+Shortcuts.init([
+  ['/', 'Search for a song'],
+  ['Space', 'Pause / play on the TV'],
+  ['N / →', 'Skip the current song'],
+  ['R', 'Restart the current song'],
+  ['S', 'Show or hide the TV’s queue sidebar'],
+  ['M', 'Turn between-song music on or off'],
+  ['Esc', 'Close the preview or this list'],
+]);
+document.addEventListener('keydown', (ev) => {
+  if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  if (ev.key === 'Escape') {
+    if (previewing) closePreview();
+    else if (replacing) stopReplacing();
+    return;
+  }
+  if (ev.target.closest('input, textarea, select') || previewing) return;
+  const key = ev.key.toLowerCase();
+  if (key === '/') {
+    ev.preventDefault();
+    $('#q').focus();
+    $('#q').select();
+  } else if (key === ' ') {
+    ev.preventDefault();
+    togglePlay();
+  } else if (key === 'n' || key === 'arrowright') skip();
+  else if (key === 'r') restart();
+  else if (key === 's') toggleSidebar();
+  else if (key === 'm') toggleMusic();
+});

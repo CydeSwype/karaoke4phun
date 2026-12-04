@@ -67,6 +67,7 @@ async function showLinks(code, hostKey) {
   $$('.host-qr').forEach((img) => (img.src = qr(hostUrl)));
   $$('.audience-qr').forEach((img) => (img.src = qr(audienceUrl)));
   $('.audience-url').textContent = bare(audienceUrl);
+  $$('.open-console').forEach((a) => (a.href = `/console/${code}`));
 }
 
 $('#switch-form').addEventListener('submit', async (ev) => {
@@ -304,6 +305,7 @@ if (!document.body.classList.contains('receiver')) {
     ['S', 'Show or hide the queue sidebar'],
     ['M', 'Turn between-song music on or off'],
     ['H', 'Host and audience links, change party code'],
+    ['C', 'Open the host console (queue, add songs, settings)'],
     ['F', 'Fullscreen'],
   ]);
 }
@@ -313,6 +315,7 @@ document.addEventListener('keydown', (ev) => {
   const key = ev.key.toLowerCase();
   if (key === 'h') return $('#links').classList.toggle('hidden');
   if (key === 'escape') return $('#links').classList.add('hidden');
+  if (key === 'c' && state?.code) return void window.open(`/console/${state.code}`, '_blank', 'noopener');
   // While casting, this page never "starts": the Google TV is the screen, and these keys steer it.
   if (!started && !casting) return;
   if (key === 's' && state) {
