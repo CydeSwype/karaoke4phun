@@ -295,6 +295,17 @@ $('#stop-casting').addEventListener('click', () => CastSender.stop());
 
 // ---- keyboard ---------------------------------------------------------------------
 
+if (!document.body.classList.contains('receiver')) {
+  Shortcuts.init([
+    ['Space', 'Pause / play'],
+    ['N / →', 'Skip to the next song'],
+    ['S', 'Show or hide the queue sidebar'],
+    ['M', 'Turn between-song music on or off'],
+    ['H', 'Host and audience links, change party code'],
+    ['F', 'Fullscreen'],
+  ]);
+}
+
 document.addEventListener('keydown', (ev) => {
   if (ev.target.closest('input')) return;
   const key = ev.key.toLowerCase();
