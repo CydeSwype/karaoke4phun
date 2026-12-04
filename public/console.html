@@ -19,7 +19,8 @@
     <span class="host-badge">HOST CONSOLE</span>
     <span class="code-pill">Party <strong id="code">····</strong></span>
     <span id="conn" class="conn faint">Connecting…</span>
-    <button id="stop-cast" class="btn ghost small hidden" type="button">Stop casting</button>
+    <google-cast-launcher id="cast-console" class="cast-btn" title="Cast the party to a TV"></google-cast-launcher>
+    <button id="stop-cast"class="btn ghost small hidden" type="button">Stop casting</button>
     <span class="spacer"></span>
     <span class="faint small">Press <kbd>?</kbd> for shortcuts</span>
   </header>
@@ -147,6 +148,7 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/common.js"></script>
   <script src="/shortcuts.js"></script>
+  <script src="/cast-sender.js"></script>
   <script src="/console.js"></script>
 </body>
 </html>

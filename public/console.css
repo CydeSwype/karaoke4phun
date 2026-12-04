@@ -108,3 +108,6 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .preview-frame iframe { width: 100%; height: 100%; border: 0; }
 .modal h3 { margin: 14px 0 2px; }
 .modal-actions { display: flex; gap: 10px; margin-top: 14px; }
+
+#cast-console { display: none; width: 30px; height: 30px; --connected-color: var(--accent); --disconnected-color: var(--text); }
+.cast-ready #cast-console { display: block; }

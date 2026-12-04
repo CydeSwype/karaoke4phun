@@ -33,6 +33,11 @@ The **H** key on the main TV shows the host QR code and the audience screen's ad
   phone's **Host** tab in Chrome on Android), not Chrome's "Cast tab". The Google TV then runs the TV screen itself, so
   video and sound play smoothly. The computer that cast it shows "Playing on …" and stays quiet. See
   [Google Cast](#google-cast) below.
+- **Cast from the console, and a second cast screen.** The host console has its own Cast button (it tells the TV tab to
+  go quiet), plus a Stop casting button that works whichever tab started the cast. The audience screen (`/a/CODE`) also
+  has a Cast icon in its corner: the receiver then shows the audience view, so a second Cast device can be the crowd
+  screen while the first is the singer's TV. Pick a different device for each. Reloading the audience tab drops its
+  control of that cast (cast again, or stop it from Chrome's cast menu).
 - **Trying it on one laptop.** Open `/host` in one window and click **Start the party**. Open the join link in a
   phone-sized second window (or on your real phone) to queue songs. Only the `/host` window plays sound unless you turn
   sound on in an audience window.

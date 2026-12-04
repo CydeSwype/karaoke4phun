@@ -127,3 +127,5 @@ body { overflow: hidden; }
 a.btn { display: inline-block; text-decoration: none; }
 .casting .open-console { margin-top: 20px; }
 .link-card .open-console { margin: 8px 0; }
+
+#audience-frame { position: fixed; inset: 0; z-index: 90; width: 100%; height: 100%; border: 0; background: #000; }

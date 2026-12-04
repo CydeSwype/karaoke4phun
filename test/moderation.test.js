@@ -87,6 +87,17 @@ test('kick without a ban lets the person come back', async () => {
   assert.equal((await join('sam-client-00001', 'Sam')).res.ok, true);
 });
 
+test('the audience screen only learns the join token if it already had it (so its QR works under scan to join)', async () => {
+  const { code, joinToken } = await party();
+  const plain = await call(srv.connect(), 'audience:join', { code });
+  assert.equal(plain.ok, true);
+  assert.equal(plain.joinToken, undefined);
+  const wrong = await call(srv.connect(), 'audience:join', { code, joinToken: 'ffffffffff' });
+  assert.equal(wrong.joinToken, undefined);
+  const right = await call(srv.connect(), 'audience:join', { code, joinToken });
+  assert.equal(right.joinToken, joinToken);
+});
+
 test('too many failed join attempts from one address are blocked, even with a right answer', async () => {
   const { code } = await party();
   const s = srv.connect();

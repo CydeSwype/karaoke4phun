@@ -64,3 +64,7 @@ body { overflow: hidden; background: #000; }
 .marquee-group .sep { color: var(--text-faint); }
 @keyframes marquee { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .marquee-track.scrolling { animation: none; } }
+
+.cast-fab { display: none; position: absolute; top: 14px; right: 14px; z-index: 6; width: 34px; height: 34px; cursor: pointer; opacity: .55; --connected-color: var(--accent); --disconnected-color: #fff; }
+.cast-fab:hover { opacity: 1; }
+.cast-ready .cast-fab { display: block; }

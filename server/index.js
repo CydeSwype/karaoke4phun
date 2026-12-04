@@ -253,7 +253,7 @@ io.on('connection', (socket) => {
     socket.join(room.code);
     broadcast(room);
     if (room.playback) socket.emit('player:status', room.playback);
-    return { name: singer.name, isAdmin };
+    return { name: singer.name, isAdmin, joinToken: admin ? room.joinToken : undefined };
   })));
 
   // The host's laptop console: all the host tools, but it isn't a singer itself.
@@ -272,7 +272,7 @@ io.on('connection', (socket) => {
     return { code: room.code, joinToken: room.joinToken };
   })));
 
-  socket.on('audience:join', handle(guardJoin(({ code }) => {
+  socket.on('audience:join', handle(guardJoin(({ code, joinToken }) => {
     const r = rooms.get(String(code ?? '').toUpperCase());
     if (!r) throw new Error('No party with that code');
     room = r;
@@ -282,7 +282,8 @@ io.on('connection', (socket) => {
     socket.emit('room:state', room.snapshot());
     // age lets the audience screen work out where the video is now, not when this was reported.
     if (room.playback) socket.emit('player:status', { ...room.playback, age: (Date.now() - room.playback.at) / 1000 });
-    return { code: room.code };
+    // An audience link made by the host carries the join token, so its QR code still works under "scan to join".
+    return { code: room.code, joinToken: joinToken === room.joinToken ? room.joinToken : undefined };
   })));
 
   socket.on('song:add', handle(({ video, forSinger }) => {

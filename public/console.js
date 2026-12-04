@@ -48,6 +48,7 @@ async function join() {
     const joined_ = await call(socket, 'console:join', { code, hostKey });
     joinToken = joined_?.joinToken ?? null;
     renderJoinQr();
+    renderAudienceLink();
     joined = true;
     setConn('Connected', 'ok');
   } catch (err) {
@@ -216,6 +217,10 @@ $('#bans').addEventListener('click', (ev) => {
 });
 $('#tv-scan').addEventListener('change', (ev) => call(socket, 'admin:display', { scanToJoin: ev.target.checked }).catch(fail));
 
+let audienceBase = null;
+function renderAudienceLink() {
+  if (audienceBase) $('#audience-link').href = joinToken ? `${audienceBase}#j=${joinToken}` : audienceBase;
+}
 function renderJoinQr() {
   if (!joinBase) return;
   $('#join-qr').src = `/api/qr?url=${encodeURIComponent(joinToken ? `${joinBase}#j=${joinToken}` : joinBase)}`;
@@ -229,7 +234,8 @@ fetch('/api/config')
     joinBase = joinUrl;
     renderJoinQr();
     $('#join-url').textContent = joinUrl.replace(/^https?:\/\//, '');
-    $('#audience-link').href = audienceUrl;
+    audienceBase = audienceUrl;
+    renderAudienceLink();
     $('#audience-link').textContent = audienceUrl.replace(/^https?:\/\//, '');
     if (!searchEnabled) {
       $('#q').placeholder = 'Paste a YouTube link';
@@ -511,19 +517,37 @@ document.addEventListener('keydown', (ev) => {
   else if (key === 'm') toggleMusic();
 });
 
-// ---- casting (the TV page in another tab owns the cast session) --------------------------
+// ---- casting ------------------------------------------------------------------------------
+// The console can start a cast itself (it then owns the session and tells the TV tab to go quiet), or stop
+// one the TV tab in another tab started. The two tabs talk over a BroadcastChannel.
 
-if ('BroadcastChannel' in window) {
-  const ch = new BroadcastChannel('karaokefun-cast');
-  ch.onmessage = (ev) => {
-    if (ev.data?.type !== 'state') return;
-    const btn = $('#stop-cast');
-    btn.classList.toggle('hidden', !ev.data.casting);
-    btn.textContent = ev.data.device ? `Stop casting to ${ev.data.device}` : 'Stop casting';
-  };
-  $('#stop-cast').addEventListener('click', () => {
-    ch.postMessage({ type: 'stop' });
-    $('#stop-cast').classList.add('hidden');
-  });
-  ch.postMessage({ type: 'ask' });
+const castCh = 'BroadcastChannel' in window ? new BroadcastChannel('karaokefun-cast') : null;
+
+function showCastState(casting, device) {
+  const btn = $('#stop-cast');
+  btn.classList.toggle('hidden', !casting);
+  btn.textContent = device ? `Stop casting to ${device}` : 'Stop casting';
 }
+
+CastSender.init({
+  party: () => (hostKey ? { code, hostKey } : null),
+  onChange: (on, device) => {
+    showCastState(on, device);
+    castCh?.postMessage({ type: 'state', casting: on, device: on ? device : '', from: 'console' });
+  },
+});
+
+if (castCh) {
+  castCh.onmessage = (ev) => {
+    const m = ev.data;
+    if (m?.type === 'state' && m.from === 'tv') showCastState(m.casting, m.device);
+    if (m?.type === 'stop') CastSender.stop(); // a no-op unless this tab holds the session
+  };
+  castCh.postMessage({ type: 'ask' });
+}
+
+$('#stop-cast').addEventListener('click', () => {
+  if (CastSender.active()) CastSender.stop();
+  else castCh?.postMessage({ type: 'stop' });
+  $('#stop-cast').classList.add('hidden');
+});
