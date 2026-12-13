@@ -131,7 +131,9 @@ Without a key, people can still add songs by pasting a YouTube link (YouTube app
 2. Under **Credentials**, create an API key. Restrict it to the YouTube Data API v3.
 3. `cp .env.example .env` and set `YOUTUBE_API_KEY`.
 
-The free quota is 10,000 units a day and a search costs about 101, so roughly 100 searches a day. Results are cached for a week in `data/search-cache.json`, so repeat searches are free. "Karaoke versions only" adds "karaoke" to the search.
+The free quota is 10,000 units a day and a search costs about 101, so roughly 100 searches a day. Results are cached for a week in `data/search-cache.json`, shared by every party, so repeat searches are free. The cache ignores case, accents, punctuation and spacing ("Don't Stop Believin'" and "dont stop believin" are one search), keeps at most 3,000 searches and drops anything older than 30 days (YouTube's limit). "Karaoke versions only" adds "karaoke" to the search.
+
+When the quota runs out, the app stops asking YouTube until midnight Pacific (when the quota resets), still answers any search someone ran in the last 30 days, and switches the phones to a big "Find it on YouTube / Paste link" box instead of an error. The host's phone also shows a note when today's searches pass 80% of the quota. If Google grants more quota, set `YOUTUBE_DAILY_QUOTA` to the new daily total so that warning fires at the right point.
 
 ## TV shortcuts
 

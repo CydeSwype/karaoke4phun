@@ -8,7 +8,7 @@ import { Room, makeRoomCode, isHostKey, CLAIM_LAPSE_MS, SONG_LIMITS_MIN } from '
 import { RoomStore } from './roomStore.js';
 import { Ratings, rankByRating, isVideoId } from './ratings.js';
 import { createLimiter, limitRequests } from './ratelimit.js';
-import { search, lookup, parseVideoId, loadCache, hasApiKey, setApiCallHook } from './youtube.js';
+import { search, lookup, parseVideoId, loadCache, hasApiKey, setApiCallHook, quotaOut, quotaResetsAt, pacificOffsetMinutes } from './youtube.js';
 import { Stats } from './stats.js';
 import { mountAdmin } from './admin.js';
 
@@ -91,7 +91,22 @@ app.get('/a/:code', (_req, res) => res.sendFile(path.resolve('public/audience.ht
 // The Google Cast receiver is the TV screen, running on the Google TV itself.
 app.get('/cast', (_req, res) => res.sendFile(path.resolve('public/host.html')));
 
-app.get('/api/config', (_req, res) => res.json({ baseUrl: publicBaseUrl(), searchEnabled: hasApiKey() }));
+// The project's daily YouTube quota (10,000 by default). Raise it here if Google grants more.
+const DAILY_QUOTA = Number(process.env.YOUTUBE_DAILY_QUOTA) || 10_000;
+
+/**
+ * How song search is doing today, for the phones: 'ok', 'low' (80% of the quota spent, by our own count),
+ * 'out' (YouTube said it's used up; back at midnight Pacific) or 'off' (no API key).
+ */
+function searchStatus() {
+  if (!hasApiKey()) return { status: 'off' };
+  if (quotaOut()) return { status: 'out', resetsAt: quotaResetsAt() };
+  const used = stats.today(pacificOffsetMinutes()).quotaUnits;
+  return { status: used >= DAILY_QUOTA * 0.8 ? 'low' : 'ok' };
+}
+
+app.get('/api/config', (_req, res) =>
+  res.json({ baseUrl: publicBaseUrl(), searchEnabled: hasApiKey(), search: searchStatus() }));
 
 /** Notes a request refused by a rate limit: what it was and who (hashed), for the admin's debugging view. */
 function blockedHttp(kind, req) {
@@ -116,7 +131,8 @@ app.get('/api/search', limitRequests(searchLimiter, (req) => blockedHttp('search
     const found = id ? [await lookup(id)] : await search(q, { karaoke: req.query.karaoke !== '0' });
     res.json({ results: rankByRating(found, ratings) });
   } catch (err) {
-    res.status(err.status ?? 500).json({ error: err.message });
+    if (err.detail) console.warn('YouTube search failed:', err.detail);
+    res.status(err.status ?? 500).json({ error: err.message, code: err.code, search: searchStatus() });
   }
 });
 

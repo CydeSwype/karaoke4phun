@@ -133,7 +133,8 @@ shows "Too many new parties right now".
 
 YouTube's default API quota is 10,000 units a day, and each uncached search costs 100, so about 100 new searches
 a day across everyone. Results are cached for a week in `data/search-cache.json`, and pasted YouTube links do not
-use search quota. If you run out regularly, request a higher quota in Google Cloud.
+use search quota. When the quota runs out, search pauses until midnight Pacific and phones show the paste-a-link
+box. If you run out regularly, request a higher quota in Google Cloud, then set `YOUTUBE_DAILY_QUOTA` in `.env`.
 
 ## Manual deploy (fallback)
 
