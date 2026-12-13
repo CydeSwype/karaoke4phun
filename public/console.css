@@ -131,3 +131,16 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .vote.on { filter: none; opacity: 1; background: rgba(255, 255, 255, .08); border-color: var(--accent); }
 .vote.on.down { border-color: var(--danger); }
 .vote-score { font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+.claim-box { display: grid; gap: 6px; margin: 10px 0; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+
+.star { background: none; border: 0; color: var(--text-faint); font-size: 18px; line-height: 1; padding: 2px 6px; cursor: pointer; }
+.star:hover { color: var(--accent-2); }
+.star.on { color: var(--accent-2); }
+.now-title-row { display: flex; align-items: center; gap: 6px; margin: 0; }
+.history .star { font-size: 15px; padding: 0 4px; }
+.fav-panel { margin: 0 0 12px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.fav-panel summary { cursor: pointer; font-weight: 600; }
+.fav-panel input { width: 100%; margin: 8px 0; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); }
+.fav-panel .results { max-height: 280px; overflow: auto; }
+.fav-actions { display: inline-flex; align-items: center; gap: 4px; }

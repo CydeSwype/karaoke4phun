@@ -4,7 +4,7 @@ import path from 'node:path';
 import express from 'express';
 import { Server } from 'socket.io';
 import QRCode from 'qrcode';
-import { Room, makeRoomCode, isHostKey } from './room.js';
+import { Room, makeRoomCode, isHostKey, CLAIM_LAPSE_MS } from './room.js';
 import { RoomStore } from './roomStore.js';
 import { Ratings, rankByRating, isVideoId } from './ratings.js';
 import { createLimiter, limitRequests } from './ratelimit.js';
@@ -25,6 +25,8 @@ function publicBaseUrl() {
 }
 
 const MAX_ROOMS = 500;
+const MAX_CLAIMED = 300; // free claimed rooms in total, so they can't use up the 4-letter codes
+const MAX_CLAIMED_PER_ADDRESS = 3;
 
 /** The visitor's address for a socket, honouring the proxy's X-Forwarded-For when TRUST_PROXY is set. */
 function clientIp(socket) {
@@ -91,14 +93,20 @@ app.get('/cast', (_req, res) => res.sendFile(path.resolve('public/host.html')));
 
 app.get('/api/config', (_req, res) => res.json({ baseUrl: publicBaseUrl(), searchEnabled: hasApiKey() }));
 
-app.get('/api/qr', limitRequests(qrLimiter, () => stats.count('rateLimited')), async (req, res) => {
+/** Notes a request refused by a rate limit: what it was and who (hashed), for the admin's debugging view. */
+function blockedHttp(kind, req) {
+  stats.count('rateLimited');
+  stats.noteBlock(kind, req.ip, `${req.method} ${String(req.originalUrl).slice(0, 80)} ua=${String(req.headers['user-agent'] ?? '').slice(0, 60)}`);
+}
+
+app.get('/api/qr', limitRequests(qrLimiter, (req) => blockedHttp('qr', req)), async (req, res) => {
   const url = String(req.query.url ?? '').slice(0, 300);
   if (!/^https?:\/\//.test(url)) return res.status(400).end();
   const svg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
   res.type('image/svg+xml').set('Cache-Control', 'max-age=3600').send(svg);
 });
 
-app.get('/api/search', limitRequests(searchLimiter, () => stats.count('rateLimited')), async (req, res) => {
+app.get('/api/search', limitRequests(searchLimiter, (req) => blockedHttp('search', req)), async (req, res) => {
   const q = String(req.query.q ?? '').trim().slice(0, 150);
   if (!q) return res.json({ results: [] });
   stats.count('searches');
@@ -128,7 +136,8 @@ function noteActivity(room) {
 /** Everything the admin page shows live. */
 function getLive(tzMinutes) {
   const now = Date.now();
-  const list = [...rooms.values()].map((r) => {
+  const live = [...rooms.values()].filter((r) => !r.resting);
+  const list = live.map((r) => {
     const rec = stats.live.get(r.code);
     const c = connected(r.code);
     return {
@@ -145,6 +154,7 @@ function getLive(tzMinutes) {
       songsPlayed: songsPlayed(r),
       queued: r.upcoming().length,
       singing: Boolean(r.nowPlaying),
+      claimed: Boolean(r.claimedAt),
       host: rec ? rec.hostHash.slice(0, 6) : '',
       address: rec ? rec.ipHash.slice(0, 6) : '',
     };
@@ -158,9 +168,23 @@ function getLive(tzMinutes) {
       phonesNow: list.reduce((n, r) => n + r.remotesNow, 0),
       audienceNow: list.reduce((n, r) => n + r.audienceNow, 0),
       socketsOpen: io.engine.clientsCount,
+      claimed: [...rooms.values()].filter((r) => r.claimedAt).length,
+      resting: [...rooms.values()].filter((r) => r.resting).length,
     },
     today: stats.today(tzMinutes),
+    blocks: { offenders: stats.topOffenders(15), hourly: stats.hourly(24) },
+    server: {
+      uptimeMin: Math.round(process.uptime() / 60),
+      rssMB: Math.round(process.memoryUsage().rss / 1048576),
+      node: process.version,
+      trustProxy: String(TRUST_PROXY),
+    },
   };
+}
+
+/** Guests reaching a claimed room before its host has started tonight's party: not an error, just early. */
+function notStarted() {
+  return Object.assign(new Error("This party hasn't started yet. It will open as soon as the host starts it."), { notStarted: true });
 }
 
 /** Wraps a socket handler so thrown errors go back to the caller instead of crashing. */
@@ -169,7 +193,7 @@ const handle = (fn) => async (payload, ack) => {
   try {
     reply({ ok: true, ...(await fn(payload ?? {})) });
   } catch (err) {
-    reply({ ok: false, error: err.message });
+    reply({ ok: false, error: err.message, notStarted: err.notStarted || undefined });
   }
 };
 
@@ -199,16 +223,21 @@ io.on('connection', (socket) => {
   const sendToTv = (event, data) => io.to(`${room.code}:tv`).emit(event, data);
 
   /** Runs a join handler under the join limits. Failures count against the visitor's address. */
-  const guardJoin = (fn) => (payload) => {
+  const guardJoin = (event, fn) => (payload) => {
     const ip = clientIp(socket);
-    if (joinFailLimiter.blocked(ip) || !joinLimiter.hit(ip)) {
+    const what = `${event} code=${String(payload?.code ?? '').slice(0, 6)} ua=${String(socket.handshake.headers['user-agent'] ?? '').slice(0, 60)}`;
+    const tooManyFails = joinFailLimiter.blocked(ip);
+    if (tooManyFails || !joinLimiter.hit(ip)) {
       stats.count('rateLimited');
+      stats.noteBlock(tooManyFails ? 'join-after-fails' : 'join-rate', ip, what);
       throw new Error('Too many tries from your network. Wait a few minutes and try again.');
     }
     try {
       return fn(payload);
     } catch (err) {
+      if (err.notStarted) throw err; // waiting for the host to start is normal, not a failed guess
       joinFailLimiter.hit(ip);
+      stats.noteBlock('join', ip, `${what} error=${err.message}`, { failure: true });
       throw err;
     }
   };
@@ -224,10 +253,16 @@ io.on('connection', (socket) => {
     const existing = rooms.get(wanted);
     if (strict && !/^[A-Z]{4}$/.test(wanted)) throw new Error('A party code is 4 letters');
     if (strict && existing && existing.hostKey !== hostKey) throw new Error(`Party ${wanted} is already running on another TV. Pick a different code.`);
-    if (existing && existing.hostKey === hostKey) room = existing;
-    else {
+    if (existing && existing.hostKey === hostKey) {
+      room = existing;
+      if (room.resting) {
+        room.resting = false; // the host is back: a new party starts in the same room
+        stats.startParty({ code: room.code, hostKey: room.hostKey, ip: clientIp(socket) });
+      }
+    } else {
       if (rooms.size >= MAX_ROOMS || !newRoomLimiter.hit(clientIp(socket))) {
         stats.count('partiesBlocked');
+        stats.noteBlock('new-party', clientIp(socket), `host:open rooms=${rooms.size}`);
         throw new Error('Too many new parties right now. Try again in a bit.');
       }
       room = !existing && /^[A-Z]{4}$/.test(wanted) && isHostKey(hostKey) ? new Room(wanted, hostKey) : new Room(makeRoomCode(new Set(rooms.keys())));
@@ -247,14 +282,19 @@ io.on('connection', (socket) => {
     room.touch();
     saveRooms();
     socket.emit('room:state', room.snapshot());
-    return { code: room.code, hostKey: room.hostKey, joinToken: room.joinToken };
+    return { code: room.code, hostKey: room.hostKey, joinToken: room.joinToken, claimed: Boolean(room.claimedAt) };
   }));
 
-  socket.on('remote:join', handle(guardJoin(({ code, clientId: id, name, hostKey, joinToken }) => {
+  socket.on('remote:join', handle(guardJoin('remote:join', ({ code, clientId: id, name, hostKey, joinToken }) => {
     const r = rooms.get(String(code ?? '').toUpperCase());
     if (!r) throw new Error('No party with that code — check the code on the TV');
     if (!/^[\w-]{8,64}$/.test(String(id))) throw new Error('Bad client id');
     const admin = Boolean(hostKey) && hostKey === r.hostKey;
+    if (r.resting && !admin) throw notStarted();
+    if (r.resting && admin) {
+      r.resting = false;
+      stats.startParty({ code: r.code, hostKey: r.hostKey, ip: clientIp(socket) });
+    }
     const ipHash = stats.hash(`ip:${clientIp(socket)}`);
     if (!admin && r.isBanned({ clientId: id, ipHash })) throw new Error("You can't join this party.");
     // With "scan to join" on, a new phone needs the token in the QR code. Anyone already in the party may reconnect.
@@ -278,7 +318,7 @@ io.on('connection', (socket) => {
   })));
 
   // The host's laptop console: all the host tools, but it isn't a singer itself.
-  socket.on('console:join', handle(guardJoin(({ code, hostKey }) => {
+  socket.on('console:join', handle(guardJoin('console:join', ({ code, hostKey }) => {
     const r = rooms.get(String(code ?? '').toUpperCase());
     if (!r) throw new Error('No party with that code. Is the TV page open?');
     if (!hostKey || hostKey !== r.hostKey) throw new Error('That host link is out of date. Open the console again from the TV page.');
@@ -293,9 +333,10 @@ io.on('connection', (socket) => {
     return { code: room.code, joinToken: room.joinToken };
   })));
 
-  socket.on('audience:join', handle(guardJoin(({ code, joinToken }) => {
+  socket.on('audience:join', handle(guardJoin('audience:join', ({ code, joinToken }) => {
     const r = rooms.get(String(code ?? '').toUpperCase());
     if (!r) throw new Error('No party with that code');
+    if (r.resting) throw notStarted();
     room = r;
     role = 'audience';
     presence.set(socket.id, { code: room.code, role });
@@ -471,6 +512,56 @@ io.on('connection', (socket) => {
     return { mine: ratings.mine(ids, voter(voterId)) };
   }));
 
+  // The host's bookmarked videos. Only hosts ever see them (they are not part of the room state guests get).
+  const sendFavorites = (r) => {
+    for (const id of io.sockets.adapter.rooms.get(r.code) ?? []) {
+      const s = io.sockets.sockets.get(id);
+      if (s?.data.admin) s.emit('room:favorites', { favorites: r.favorites });
+    }
+    saveRooms();
+  };
+  socket.on('favorite:list', handle(() => ({ favorites: requireAdmin().favorites })));
+  socket.on('favorite:set', handle(({ video, on }) => {
+    const r = requireAdmin();
+    r.setFavorite(video, Boolean(on));
+    sendFavorites(r);
+    return { favorites: r.favorites };
+  }));
+
+  // Claiming keeps this room's code and QR for next time. Free for now; the host key is the only proof of ownership.
+  socket.on('room:claim', handle(() => {
+    const r = requireAdmin();
+    if (r.claimedAt) return { claimed: true };
+    const claimed = [...rooms.values()].filter((x) => x.claimedAt);
+    const ipHash = stats.hash(`ip:${clientIp(socket)}`);
+    if (claimed.length >= MAX_CLAIMED) throw new Error('No more rooms can be kept right now. Please try again later.');
+    if (claimed.filter((x) => x.tvIpHash === ipHash).length >= MAX_CLAIMED_PER_ADDRESS) {
+      throw new Error(`You already keep ${MAX_CLAIMED_PER_ADDRESS} rooms from this network. Release one to keep this.`);
+    }
+    r.claimedAt = Date.now();
+    r.tvIpHash ||= ipHash;
+    broadcast(r);
+    return { claimed: true };
+  }));
+  socket.on('room:unclaim', handle(() => {
+    const r = requireAdmin();
+    r.claimedAt = null;
+    r.resting = false;
+    broadcast(r);
+    return { claimed: false };
+  }));
+  // A fresh QR code: the old one stops working for new phones when "scan to join" is on.
+  socket.on('room:rotate', handle(() => {
+    const r = requireAdmin();
+    const joinToken = r.rotateJoinToken();
+    for (const id of io.sockets.adapter.rooms.get(r.code) ?? []) {
+      const s = io.sockets.sockets.get(id);
+      if (s?.data.admin) s.emit('room:token', { joinToken });
+    }
+    broadcast(r);
+    return { joinToken };
+  }));
+
   // The TV page says whether it is really the singer screen right now (started, not handed to a Cast device).
   socket.on('screen:ready', ({ ready } = {}) => {
     if (role !== 'tv' || !room) return;
@@ -489,7 +580,13 @@ mountAdmin({ app, io, getLive, getHistory: (opts) => stats.history(opts) });
 
 setInterval(() => {
   const cutoff = Date.now() - ROOM_IDLE_MS;
-  for (const [code, r] of rooms) if (r.lastActivity < cutoff) { rooms.delete(code); stats.endParty(code); }
+  for (const [code, r] of rooms) {
+    if (r.claimedAt) {
+      // A claimed room outlives its parties: when one goes idle the room rests, and only lapses after months unused.
+      if (r.lastActivity < Date.now() - CLAIM_LAPSE_MS) { rooms.delete(code); stats.endParty(code); }
+      else if (r.lastActivity < cutoff && !r.resting && connected(code).tv === 0) { r.resetSession(); stats.endParty(code); }
+    } else if (r.lastActivity < cutoff) { rooms.delete(code); stats.endParty(code); }
+  }
   saveRooms(); // also drops expired parties from the saved file
 }, 10 * 60 * 1000).unref();
 
@@ -500,7 +597,7 @@ await ratings.load();
 // Bring back the parties a restart interrupted. Each TV and phone reconnects to its party by itself.
 for (const r of await roomStore.load()) {
   rooms.set(r.code, r);
-  stats.startParty({ code: r.code, hostKey: r.hostKey, ip: '' }); // resumes the party's stats record
+  if (!r.resting) stats.startParty({ code: r.code, hostKey: r.hostKey, ip: '' }); // resumes the party's stats record
 }
 roomStore.getRooms = () => [...rooms.values()];
 

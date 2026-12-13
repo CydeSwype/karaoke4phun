@@ -134,3 +134,6 @@ a.btn { display: inline-block; text-decoration: none; }
 
 .screen-row { display: none; gap: 12px; align-items: center; justify-content: center; max-width: 520px; margin: 0 auto 12px; text-align: left; font-size: 14px; }
 .has-second-screen .screen-row { display: flex; }
+
+.claim { display: grid; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.claim .btn { width: 100%; }

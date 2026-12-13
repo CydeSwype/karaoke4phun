@@ -31,15 +31,21 @@ function renderQr() {
   $$('.qr').forEach((img) => (img.src = `/api/qr?url=${encodeURIComponent(url)}`));
 }
 
-socket.on('connect', async () => {
+async function joinAudience() {
   try {
     const res = await call(socket, 'audience:join', { code, joinToken });
     joinToken = res?.joinToken ?? null;
     renderQr();
   } catch (err) {
+    if (err.notStarted) {
+      toast(err.message, { ms: 5000 });
+      setTimeout(() => socket.connected && joinAudience(), 6000);
+      return;
+    }
     toast(`${err.message}. Check the address on the main TV (press H there).`, { error: true, ms: 10000 });
   }
-});
+}
+socket.on('connect', joinAudience);
 socket.on('room:state', (s) => {
   state = s;
   renderTicker();

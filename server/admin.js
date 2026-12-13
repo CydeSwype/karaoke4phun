@@ -41,6 +41,9 @@ export function mountAdmin({ app, io, getLive, getHistory }) {
   // The page's script is only served to a signed-in browser.
   router.get('/admin.js', (req, res) => (authed(req) ? res.sendFile(path.join(dir, 'admin.js')) : res.status(401).end()));
 
+  // The same snapshot the live tab shows, as plain JSON (handy for looking things up without the page).
+  router.get('/api/live', gate, (req, res) => res.json(getLive(Math.max(-840, Math.min(840, Number(req.query.tz) || 0)))));
+
   router.get('/api/history', gate, (req, res) => {
     const days = Number(req.query.days) || 30;
     const tzMinutes = Math.max(-840, Math.min(840, Number(req.query.tz) || 0));

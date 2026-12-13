@@ -36,7 +36,7 @@ export function createLimiter({ windowMs, max }) {
 export function limitRequests(limiter, onBlock) {
   return (req, res, next) => {
     if (limiter.hit(req.ip)) return next();
-    onBlock?.();
+    onBlock?.(req);
     res.status(429).json({ error: 'Too many requests, slow down a little' });
   };
 }
