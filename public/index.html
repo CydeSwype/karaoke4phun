@@ -16,6 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/explainer.css">
   <style>
     body { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: center; min-height: 100dvh; padding: 24px 16px; text-align: center;
       background: radial-gradient(60% 50% at 30% 20%, rgba(255,79,139,.2), transparent 70%), var(--bg); }
@@ -67,12 +68,14 @@
         <a href="#" id="audience" class="faint" style="font-size:14px">or open the audience screen for this code</a>
       </div>
     </div>
-    <footer class="faint" style="margin-top:40px;font-size:13px;line-height:1.7">
+    <p style="margin:28px 0 0"><button class="ex-open" type="button" data-explainer>▶ How it works for hosts</button></p>
+    <footer class="faint" style="margin-top:20px;font-size:13px;line-height:1.7">
       Song search and videos powered by YouTube. By using karaokefun you agree to the
       <a class="faint" href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>.<br>
       <a class="faint" href="/privacy">Privacy Policy</a> · <a class="faint" href="/terms">Terms of Service</a> · <a class="faint" href="mailto:hello@karaokefun.app?subject=karaokefun%20feedback">Report a problem</a>
     </footer>
   </main>
+  <script src="/explainer.js"></script>
   <script>
     document.getElementById('join').addEventListener('submit', (e) => {
       e.preventDefault();

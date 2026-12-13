@@ -20,6 +20,7 @@
     <span class="code-pill">Party <strong id="code">····</strong></span>
     <span id="conn" class="conn faint">Connecting…</span>
     <span class="spacer"></span>
+    <a id="phone-view" class="faint small" href="#" title="The same controls laid out for a phone">Phone view</a>
     <span class="faint small">Press <kbd>?</kbd> for shortcuts</span>
   </header>
 
@@ -29,10 +30,11 @@
       <div class="card now" id="now-card">
         <img class="thumb" id="now-thumb" alt="">
         <div class="now-info">
-          <p class="eyebrow">Now singing</p>
+          <p class="eyebrow" id="now-eyebrow">Now singing</p>
           <h2 id="now-singer">Nobody yet</h2>
           <p id="now-title" class="dim clamp">Add a song to get things going</p>
           <p id="now-time" class="faint small"></p>
+          <p id="now-wait" class="no-screen hidden">No singer screen is connected, so nothing is playing yet. Songs wait in line. Connect a screen under Screens, or start the TV page.</p>
         </div>
         <div class="controls" id="controls">
           <button class="ctl" data-cmd="restart" title="Restart (R)" aria-label="Restart">⟲</button>
@@ -103,6 +105,7 @@
             <p class="faint" id="screen-aud-status"></p>
           </div>
           <div class="screen-actions">
+            <button id="aud-display" class="btn ghost small hidden" type="button">Use connected display</button>
             <button id="aud-open" class="btn ghost small" type="button">Cast to a Chromecast…</button>
             <button id="aud-stop" class="btn ghost small hidden" type="button">Disconnect</button>
           </div>
@@ -148,6 +151,14 @@
           <p id="join-url" class="join-url"></p>
           <p class="eyebrow audience-eyebrow">Audience screen</p>
           <p><a id="audience-link" target="_blank" rel="noopener"></a></p>
+        </div>
+        <div class="host-qr-block">
+          <button id="host-qr-toggle" class="btn ghost small" type="button">Show host phone QR</button>
+          <button id="copy-console-link" class="btn ghost small" type="button">Copy console link for another computer</button>
+          <div id="host-qr-box" class="hidden">
+            <img id="host-qr" class="qr" alt="QR code for host controls on a phone">
+            <p class="faint small">Scan with the host's phone for the phone version of these controls. Keep it private, anyone with it can run the party.</p>
+          </div>
         </div>
       </div>
     </section>

@@ -58,7 +58,15 @@ async function openRoom(switchTo) {
   } catch (err) {
     toast(err.message, { error: true });
     return false;
+  } finally {
+    reportScreen();
   }
+}
+
+/** Tells the server whether this page is really the singer screen now (so the host sees when none is connected). */
+let audienceMode = false; // a Cast device showing the audience view isn't the singer screen
+function reportScreen() {
+  socket.emit('screen:ready', { ready: started && !casting && !audienceMode });
 }
 
 async function showLinks(code, hostKey, joinToken) {
@@ -299,6 +307,7 @@ window.onYouTubeIframeAPIReady = () => {
 function start() {
   if (started) return;
   started = true;
+  reportScreen();
   MUSIC.unlock(); // needs a click to be allowed to make sound (Cast devices allow it anyway)
   syncMusic();
   $('#start').classList.add('hidden');
@@ -339,11 +348,14 @@ function showAudience(code, joinToken) {
   }
   const src = `/a/${code}${/^[a-f0-9]{10}$/.test(String(joinToken)) ? `#j=${joinToken}` : ''}`;
   if (frame.getAttribute('src') !== src) frame.src = src;
+  audienceMode = true;
+  reportScreen();
   // Stop being a TV: no sound or video of our own while the audience view is up.
   stopPlayers();
   MUSIC.stop();
 }
 function hideAudience() {
+  audienceMode = false;
   $('#audience-frame')?.remove();
 }
 
@@ -353,8 +365,12 @@ if (RECEIVER) {
   // A Cast device starts by itself. A window on a TV plugged into a computer needs one click (for sound).
   if (ON_CAST_DEVICE) start();
   else {
-    $('#start-btn').textContent = 'Start the TV (click once)';
-    $('#start .dim').textContent = 'This screen is the TV. Click to start, with sound and full screen.';
+    $('#start-btn').textContent = 'Start the TV';
+    $('#start .dim').textContent = 'This screen is the TV. Click anywhere or press any key to start, with sound and full screen.';
+    // Browsers only allow sound and fullscreen after a click or key in this window, so any of them will do.
+    const begin = () => $('#start-btn').click();
+    document.addEventListener('pointerdown', begin, { once: true });
+    document.addEventListener('keydown', begin, { once: true });
   }
   if (ON_CAST_DEVICE) {
     const s = document.createElement('script');
@@ -408,6 +424,7 @@ function announceCasting() {
 
 function setCasting(on, deviceName, external = false, via = 'cast') {
   casting = on;
+  reportScreen();
   castExternal = on && external;
   castDevice = on ? deviceName : '';
   if (!external) announceCasting();

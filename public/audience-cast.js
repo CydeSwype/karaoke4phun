@@ -49,4 +49,11 @@ window.addEventListener('pagehide', () => {
   if (on) CastSender.stop();
   channel?.postMessage({ type: 'audience', on: false, device: '' });
 });
+
+// If no Chromecast shows up, say what to check instead of waiting forever.
+setTimeout(() => {
+  if (!document.body.classList.contains('cast-ready') && !on) {
+    el('nodevice').textContent = 'No Chromecast found. Check it is on the same wifi as this computer, and that Chrome is allowed under Local Network in System Settings. To use a TV plugged into this computer instead, close this and choose Use connected display in the console.';
+  }
+}, 8000);
 render();

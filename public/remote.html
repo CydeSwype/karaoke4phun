@@ -44,6 +44,10 @@
   </section>
 
   <section id="app" class="app hidden">
+    <div id="console-banner" class="banner hidden">
+      <div>On a laptop? The host console fits a big screen better, with the same controls and your whole queue in view.</div>
+      <a id="console-link" class="btn small" href="#">Open the console</a>
+    </div>
     <div id="install" class="banner install hidden">
       <div id="install-text"></div>
       <button class="btn small" id="install-go">Install</button>
@@ -53,9 +57,10 @@
     <div class="now-card" id="now-card">
       <img class="thumb" id="now-thumb" alt="">
       <div class="now-info">
-        <p class="eyebrow">Now singing</p>
+        <p class="eyebrow" id="now-eyebrow">Now singing</p>
         <p class="now-singer" id="now-singer">Nobody yet</p>
         <p class="now-title dim clamp" id="now-title">Add a song to get things going</p>
+        <p class="faint small hidden" id="now-wait">Waiting for the TV screen to start.</p>
       </div>
       <div class="controls" id="controls">
         <button class="ctl" data-cmd="restart" title="Restart" aria-label="Restart">⟲</button>
