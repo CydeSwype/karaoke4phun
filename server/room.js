@@ -13,6 +13,8 @@ export function makeRoomCode(taken = new Set()) {
 export const isHostKey = (k) => /^[a-f0-9]{16}$/.test(String(k ?? ''));
 export const isJoinToken = (t) => /^[a-f0-9]{10}$/.test(String(t ?? ''));
 
+export const MAX_FAVORITES = 200;
+export const CLAIM_LAPSE_MS = 90 * 24 * 60 * 60 * 1000; // a claimed room nobody has used for this long is let go
 export const BAN_MS = 3 * 60 * 60 * 1000; // bans end on their own: phones share addresses, and people calm down
 
 /**
@@ -39,6 +41,42 @@ export class Room {
     this.clock = 0; // increases every time someone takes a turn or joins the rotation
     this.joiners = 0; // people who joined during the current song, to keep their join order
     this.lastActivity = Date.now();
+    // A claimed room keeps its code and QR between parties and doesn't expire when idle (it lapses after
+    // CLAIM_LAPSE_MS unused). Once idle it "rests": the last party is cleared, and guests wait until the host is back.
+    this.claimedAt = null;
+    this.resting = false;
+    this.favorites = []; // the host's bookmarked videos: { videoId, title, channel, thumbnail, duration, at }; host-only, kept between parties
+  }
+
+  /** Bookmarks or un-bookmarks a video for the host. */
+  setFavorite(video, on) {
+    const fields = this.#videoFields(video);
+    const rest = this.favorites.filter((f) => f.videoId !== fields.videoId);
+    if (on) {
+      if (rest.length >= MAX_FAVORITES) throw new Error(`Favorites are full (${MAX_FAVORITES}). Remove some to add more.`);
+      this.favorites = [{ ...fields, at: Date.now() }, ...rest];
+    } else this.favorites = rest;
+    return this.favorites;
+  }
+
+  /** Clears the party itself (people, queue, history, bans) but keeps the room: its code, QR and settings. */
+  resetSession() {
+    this.singers = new Map();
+    this.pending = [];
+    this.mode = 'fair';
+    this.nowPlaying = null;
+    this.history = [];
+    this.clock = 0;
+    this.joiners = 0;
+    this.bans = [];
+    this.playback = undefined;
+    this.resting = true; // deliberately not touch(): resting must not look like activity
+  }
+
+  /** A new QR code: the old one (printed, or leaked) stops letting new phones in under "scan to join". */
+  rotateJoinToken() {
+    this.joinToken = randomBytes(5).toString('hex');
+    return this.joinToken;
   }
 
   touch() {
@@ -120,6 +158,9 @@ export class Room {
       clock: this.clock,
       joiners: this.joiners,
       lastActivity: this.lastActivity,
+      claimedAt: this.claimedAt,
+      resting: this.resting,
+      favorites: this.favorites,
     };
   }
 
@@ -137,6 +178,9 @@ export class Room {
     room.clock = data.clock ?? 0;
     room.joiners = data.joiners ?? 0;
     room.lastActivity = data.lastActivity ?? Date.now();
+    room.claimedAt = data.claimedAt ?? null;
+    room.resting = Boolean(data.claimedAt && data.resting);
+    room.favorites = Array.isArray(data.favorites) ? data.favorites.slice(0, MAX_FAVORITES) : [];
     room.pruneBans();
     return room;
   }
@@ -276,6 +320,7 @@ export class Room {
       upcoming: this.upcoming().map(withName),
       history: this.history.slice(0, 10).map(withName),
       screenOnline: this.screenOnline,
+      claimed: Boolean(this.claimedAt),
       mode: this.mode,
       display: this.display,
       singers: [...this.singers.values()].map((s) => ({

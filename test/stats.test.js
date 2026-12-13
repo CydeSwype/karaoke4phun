@@ -111,3 +111,24 @@ test('day keys follow the viewer timezone', () => {
   assert.equal(dayKey(ts, 0), '2026-12-02');
   assert.equal(dayKey(ts, -5 * 60), '2026-12-01');
 });
+
+test('blocked requests are broken down by reason, with the noisiest visitors listed by hashed address', () => {
+  const stats = new Stats({ file: '/nonexistent/stats.json', now: () => Date.parse('2026-12-12T10:30:00Z') });
+  for (let i = 0; i < 5; i++) stats.noteBlock('join-after-fails', '1.2.3.4', 'remote:join code=ABCD');
+  stats.noteBlock('qr', '5.6.7.8', 'GET /api/qr');
+  stats.noteBlock('join', '1.2.3.4', 'remote:join error=nope', { failure: true });
+
+  const today = stats.today(0);
+  assert.equal(today.byKind['blocked:join-after-fails'], 5);
+  assert.equal(today.byKind['blocked:qr'], 1);
+  assert.equal(today.byKind['failed:join'], 1);
+
+  const top = stats.topOffenders();
+  assert.equal(top[0].kind, 'blocked:join-after-fails');
+  assert.equal(top[0].count, 5);
+  assert.ok(!JSON.stringify(top).includes('1.2.3.4'), 'raw addresses are never kept');
+
+  const hour = stats.hourly(2).at(-1);
+  assert.equal(hour.total, 6, 'failures are listed but not counted as blocked');
+  assert.equal(hour.kinds['failed:join'], 1);
+});

@@ -40,7 +40,7 @@ function call(socket, event, payload = {}) {
   return new Promise((resolve, reject) => {
     socket.timeout(8000).emit(event, payload, (err, res) => {
       if (err) return reject(new Error('The party server is not responding'));
-      if (!res?.ok) return reject(new Error(res?.error || 'Something went wrong'));
+      if (!res?.ok) return reject(Object.assign(new Error(res?.error || 'Something went wrong'), { notStarted: res?.notStarted }));
       resolve(res);
     });
   });
@@ -89,5 +89,69 @@ const Votes = {
     if (value) this.mine[v.videoId] = value;
     else delete this.mine[v.videoId];
     v.rating = { up: res.up, down: res.down, score: res.score };
+  },
+};
+
+/**
+ * "Keep this room": claiming a party room keeps its code and QR for future parties. The host key is the only proof
+ * of ownership, so the host is reminded to save their host link. `after()` is called when the QR code changed.
+ */
+const Claim = {
+  line(claimed) {
+    return claimed
+      ? 'This room is yours. Its code and QR code stay valid between parties, so you can print the QR code. Each new party starts fresh.'
+      : 'Keep this code and QR code for next time, so you can reuse the same room every week. Free.';
+  },
+  async toggle(socket, claimed) {
+    return call(socket, claimed ? 'room:unclaim' : 'room:claim');
+  },
+};
+
+/**
+ * The host's favorites: a private bookmark list kept with the room (so the host phone and the console share it, and a
+ * kept room holds on to it between parties). Not shared with other hosts and not part of search ranking.
+ */
+const Favs = {
+  list: [],
+  ids: new Set(),
+  onChange: () => {},
+  set(list) {
+    this.list = list ?? [];
+    this.ids = new Set(this.list.map((f) => f.videoId));
+    this.onChange();
+  },
+  init(socket, onChange) {
+    this.onChange = onChange;
+    socket.on('room:favorites', ({ favorites }) => this.set(favorites));
+  },
+  async load(socket) {
+    try { this.set((await call(socket, 'favorite:list')).favorites); } catch { /* not a host */ }
+  },
+  /** A star button for a video. `ref` says where to find it again on click (a data attribute value). */
+  star(video, ref, attr = 'data-star') {
+    const on = this.ids.has(video.videoId);
+    return `<button class="star${on ? ' on' : ''}" ${attr}="${ref}" aria-pressed="${on}" aria-label="${on ? 'Remove from favorites' : 'Add to favorites'}" title="${on ? 'Remove from favorites' : 'Favorite: save for next time'}">${on ? '★' : '☆'}</button>`;
+  },
+  async toggle(socket, video) {
+    const on = !this.ids.has(video.videoId);
+    const res = await call(socket, 'favorite:set', { video, on });
+    this.set(res.favorites);
+    return on;
+  },
+  /** Rows for the favorites list, filtered by text. */
+  rows(filter = '', label = 'Add') {
+    const q = filter.trim().toLowerCase();
+    const items = this.list.filter((f) => !q || `${f.title} ${f.channel}`.toLowerCase().includes(q));
+    if (!this.list.length) return '<li class="faint fav-empty" style="display:block;cursor:default">No favorites yet. Tap ☆ on a song to save it here for next time.</li>';
+    if (!items.length) return '<li class="faint fav-empty" style="display:block;cursor:default">No favorites match.</li>';
+    return items.map((f) => {
+      const i = this.list.indexOf(f);
+      const meta = [f.channel, fmtDuration(f.duration)].filter(Boolean).join(' · ');
+      return `<li data-fav-preview="${i}">
+        <img class="thumb" src="${esc(f.thumbnail)}" alt="Preview" loading="lazy">
+        <div><div class="r-title clamp">${esc(f.title)}</div><div class="r-meta">${esc(meta)}</div></div>
+        <span class="fav-actions"><button class="btn small" data-fav-add="${i}">${label}</button>${this.star(f, i, 'data-fav-star')}</span>
+      </li>`;
+    }).join('');
   },
 };

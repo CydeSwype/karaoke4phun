@@ -49,6 +49,14 @@ The **H** key on the main TV shows the host QR code and the audience screen's ad
   connected display (**Use connected display** on that row). With no singer screen connected, the console and phones
   show the first song as "Up first" and nothing plays until one connects. The join card has **Show host phone QR**
   for pairing the host's phone from the console.
+- **Kept rooms.** A host can "Keep this room" (TV panel `H`, or the console's join card) so its 4-letter code, QR
+  code and settings stay for future parties. After 12 idle hours the party is cleared and the room *rests*: guests
+  who scan the QR see "This party hasn't started yet" and join when the host starts it. The room lapses after 90
+  unused days. Limits: 3 per network address, 300 overall. Ownership is just the host key, so the panel offers
+  "Copy my host link" (email recovery or sign-in is planned for a paid tier). "New QR code" rotates the join token.
+- **Favorites.** The host (phone and console) can ☆ a track from results, the queue, now playing or history, and
+  re-add it later from the Favorites list. Favorites are private to the host, stored on the room (max 200), shared by
+  the host phone and the console, and kept between parties in a kept room. They never affect search ranking.
 - **Rating search results.** Hosts (host phone and console) see 👍/👎 on each search result. Votes from all hosts are
   pooled in `data/ratings.json` (one vote per host per video, stored as hashes), and search re-orders results by
   score: liked versions first, disliked ones last, unrated ones in YouTube's order.

@@ -30,6 +30,7 @@ export class Stats {
     this.hours = {}; // ISO hour -> { searches, apiSearches, apiLookups, rateLimited, partiesBlocked }
     this.live = new Map(); // room code -> the record of the party running under it
     this.saveTimer = null;
+    this.offenders = new Map(); // 'reason|address' -> who keeps getting blocked or failing; memory only, reset on restart
   }
 
   hash(value) {
@@ -139,12 +140,54 @@ export class Stats {
     this.#scheduleSave();
   }
 
+  /**
+   * Records one blocked or failed request for the admin's debugging view. `kind` is also counted per hour as
+   * `blocked:<kind>` (or `failed:<kind>` for failures), so the daily totals can say what is being blocked.
+   * Only a short hash of the address is kept, plus what they were trying to do. Held in memory, not saved.
+   */
+  noteBlock(kind, ip, detail = '', { failure = false } = {}) {
+    this.count(`${failure ? 'failed' : 'blocked'}:${kind}`);
+    const address = short(this.hash(ip));
+    const key = `${failure ? 'failed' : 'blocked'}:${kind}|${address}`;
+    const now = this.now();
+    const o = this.offenders.get(key) ?? { kind: `${failure ? 'failed' : 'blocked'}:${kind}`, address, count: 0, first: now, last: now, detail: '' };
+    o.count += 1;
+    o.last = now;
+    o.detail = String(detail).slice(0, 160);
+    this.offenders.delete(key); // keep the map ordered by recency so the oldest can be dropped
+    this.offenders.set(key, o);
+    if (this.offenders.size > 300) this.offenders.delete(this.offenders.keys().next().value);
+  }
+
+  /** The noisiest blocked or failing visitors since the server last restarted, busiest first. */
+  topOffenders(limit = 25) {
+    return [...this.offenders.values()].sort((a, b) => b.count - a.count).slice(0, limit);
+  }
+
+  /** Blocked and failed counts by kind over the last `hours` hours, oldest first: [{ hour, total, kinds }]. */
+  hourly(hours = 48) {
+    const out = [];
+    const now = this.now();
+    for (let i = hours - 1; i >= 0; i--) {
+      const hour = new Date(now - i * HOUR).toISOString().slice(0, 13);
+      const kinds = {};
+      let total = 0;
+      for (const [k, v] of Object.entries(this.hours[hour] ?? {})) {
+        if (!/^(blocked|failed):/.test(k)) continue;
+        kinds[k] = v;
+        if (k.startsWith('blocked:')) total += v;
+      }
+      out.push({ hour, total, kinds });
+    }
+    return out;
+  }
+
   // ---- reading --------------------------------------------------------------
 
   /** Totals for the day containing now, in the viewer's timezone. */
   today(tzMinutes = 0) {
     const today = dayKey(this.now(), tzMinutes);
-    const out = { parties: 0, joiners: 0, songsPlayed: 0, searches: 0, apiSearches: 0, apiLookups: 0, rateLimited: 0, partiesBlocked: 0 };
+    const out = { parties: 0, joiners: 0, songsPlayed: 0, searches: 0, apiSearches: 0, apiLookups: 0, rateLimited: 0, partiesBlocked: 0, byKind: {} };
     for (const p of this.parties) {
       if (dayKey(p.startedAt, tzMinutes) !== today) continue;
       out.parties += 1;
@@ -154,6 +197,7 @@ export class Stats {
     for (const [hour, c] of Object.entries(this.hours)) {
       if (dayKey(Date.parse(`${hour}:00:00Z`), tzMinutes) !== today) continue;
       for (const k of ['searches', 'apiSearches', 'apiLookups', 'rateLimited', 'partiesBlocked']) out[k] += c[k] ?? 0;
+      for (const [k, v] of Object.entries(c)) if (/^(blocked|failed):/.test(k)) out.byKind[k] = (out.byKind[k] ?? 0) + v;
     }
     // YouTube's default quota is 10,000 units/day: a search costs 100, a video lookup 1.
     out.quotaUnits = out.apiSearches * 100 + out.apiLookups;
@@ -167,7 +211,7 @@ export class Stats {
     const todayKey = dayKey(now, tzMinutes);
     const dayList = [];
     for (let i = days - 1; i >= 0; i--) dayList.push(dayKey(now - i * DAY, tzMinutes));
-    const rows = new Map(dayList.map((d) => [d, { day: d, parties: 0, activeParties: 0, joiners: 0, peakRemotes: 0, songsPlayed: 0, minutes: [], newHosts: 0, searches: 0, apiSearches: 0, rateLimited: 0, partiesBlocked: 0 }]));
+    const rows = new Map(dayList.map((d) => [d, { day: d, parties: 0, activeParties: 0, joiners: 0, peakRemotes: 0, songsPlayed: 0, minutes: [], newHosts: 0, searches: 0, apiSearches: 0, rateLimited: 0, partiesBlocked: 0, byKind: {} }]));
     const prevRows = new Set();
     for (let i = days * 2 - 1; i >= days; i--) prevRows.add(dayKey(now - i * DAY, tzMinutes));
 
@@ -202,6 +246,7 @@ export class Stats {
       row.apiSearches += c.apiSearches ?? 0;
       row.rateLimited += c.rateLimited ?? 0;
       row.partiesBlocked += c.partiesBlocked ?? 0;
+      for (const [k, v] of Object.entries(c)) if (/^(blocked|failed):/.test(k)) row.byKind[k] = (row.byKind[k] ?? 0) + v;
     }
 
     const active = inRange.filter((p) => p.joiners > 0);
@@ -228,6 +273,8 @@ export class Stats {
         previousParties: prevParties,
         previousActiveParties: prevActive,
       },
+      hourly: this.hourly(48),
+      offenders: this.topOffenders(25),
       topAddresses: [...perIp].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([ip, parties]) => ({ address: short(ip), parties })),
       recent: [...this.parties].reverse().slice(0, 40).map((p) => ({
         code: p.code,
