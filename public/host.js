@@ -354,7 +354,7 @@ function start() {
   if (started) return;
   started = true;
   reportScreen();
-  MUSIC.unlock(); // needs a click to be allowed to make sound (Cast devices allow it anyway)
+  MUSIC.unlock({ light: ON_CAST_DEVICE }); // needs a click to be allowed to make sound (Cast devices allow it anyway)
   syncMusic();
   $('#start').classList.add('hidden');
   const s = document.createElement('script');
@@ -425,7 +425,15 @@ if (RECEIVER) {
       const context = cast.framework.CastReceiverContext.getInstance();
       context.addCustomMessageListener(CAST_NS, (ev) => {
         const data = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
-        if (data?.type === 'party') receiveParty(data);
+        if (data?.type === 'party') {
+          // An audience screen asked for this device while it is already the singer screen. Taking it would
+          // stop the song that's playing, so decline and tell the sender to pick another device.
+          if (data.mode === 'audience' && started && !audienceMode && state?.code) {
+            context.sendCustomMessage(CAST_NS, ev.senderId, { type: 'busy' });
+            return;
+          }
+          receiveParty(data);
+        }
       });
       const options = new cast.framework.CastReceiverOptions();
       options.customNamespaces = { [CAST_NS]: cast.framework.system.MessageType.JSON };

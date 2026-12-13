@@ -12,6 +12,7 @@ const CastSender = (() => {
   let role = 'tv'; // 'tv' (main screen) or 'audience' (second screen)
   let autoJoin = 'origin';
   let lastDevice = '';
+  let onBusy = () => {};
 
   // Remember which devices got an audience screen, so the TV page doesn't auto-join those sessions.
   const AUDIENCE_KEY = 'k4p:audienceCasts';
@@ -44,6 +45,17 @@ const CastSender = (() => {
           context().endCurrentSession(false);
           return;
         }
+        if (role === 'audience') {
+          // The device may already be the singer screen, which would stop the song. It tells us so.
+          context().getCurrentSession()?.addMessageListener(CAST_NS, (_ns, msg) => {
+            let m = msg;
+            try { m = typeof msg === 'string' ? JSON.parse(msg) : msg; } catch { /* ignore */ }
+            if (m?.type === 'busy') {
+              context().endCurrentSession(false);
+              onBusy();
+            }
+          });
+        }
         sendParty();
         onChange(true, device);
       } else if (sessionState === S.SESSION_ENDED) {
@@ -61,7 +73,8 @@ const CastSender = (() => {
 
   return {
     /** party: () => ({ code, hostKey }) or null. onChange(casting, deviceName). */
-    init({ party, onChange: cb, as = 'tv' }) {
+    init({ party, onChange: cb, onBusy: busy, as = 'tv' }) {
+      if (busy) onBusy = busy;
       role = as;
       autoJoin = as === 'audience' ? 'page' : 'origin';
       getParty = party;

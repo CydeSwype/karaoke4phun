@@ -9,6 +9,7 @@ const channel = 'BroadcastChannel' in window ? new BroadcastChannel('karaokefun-
 const el = (id) => document.getElementById(id);
 
 let on = false;
+let busyShown = false;
 let device = '';
 
 function render() {
@@ -16,7 +17,7 @@ function render() {
   el('status').classList.toggle('on', on);
   el('stop').classList.toggle('hidden', !on);
   el('cast').classList.toggle('hidden', on);
-  el('nodevice').classList.toggle('hidden', document.body.classList.contains('cast-ready') || on);
+  if (!busyShown) el('nodevice').classList.toggle('hidden', document.body.classList.contains('cast-ready') || on);
 }
 
 function announce() {
@@ -29,6 +30,11 @@ if (!/^[A-Z]{4}$/.test(code)) {
   CastSender.init({
     as: 'audience',
     party: () => ({ code, mode: 'audience', joinToken }),
+    onBusy: () => {
+      busyShown = true;
+      el('nodevice').classList.remove('hidden');
+      el('nodevice').textContent = 'That Chromecast is already showing the singer screen. Pick a different one for the audience screen.';
+    },
     onChange: (casting, name) => {
       on = casting;
       device = casting ? name : '';
