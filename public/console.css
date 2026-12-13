@@ -118,3 +118,16 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 #cast-console { display: none; width: 30px; height: 30px; --connected-color: var(--accent); --disconnected-color: var(--text); }
 .cast-ready #cast-console { display: block; }
 #cast-console.hidden { display: none; }
+
+.no-screen { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: rgba(255, 181, 71, .12); color: var(--text); font-size: 13px; }
+
+.join-card .host-qr-block { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 10px; justify-items: start; }
+.host-qr-block #host-qr-box { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; align-items: center; }
+.host-qr-block #host-qr-box.hidden { display: none; }
+
+.votes { display: inline-flex; gap: 4px; align-items: center; margin-top: 4px; }
+.vote { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 1px 8px; font-size: 14px; line-height: 1.5; cursor: pointer; filter: grayscale(1); opacity: .7; }
+.vote:hover { opacity: 1; filter: none; }
+.vote.on { filter: none; opacity: 1; background: rgba(255, 255, 255, .08); border-color: var(--accent); }
+.vote.on.down { border-color: var(--danger); }
+.vote-score { font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }

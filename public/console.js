@@ -12,6 +12,13 @@ if (hashKey) {
 }
 const hostKey = store.get(`hostKey:${code}`) ?? (code === store.get('hostCode') ? store.get('hostKey') : null);
 
+// Console browsers have no phone identity, so rate videos under their own saved id (one vote per video per host).
+let voterId = store.get('voterId');
+if (!voterId) {
+  voterId = crypto.randomUUID();
+  store.set('voterId', voterId);
+}
+
 const socket = io({ autoConnect: false });
 let state = null;
 let joined = false;
@@ -94,13 +101,16 @@ function renderNow() {
   $('#now-singer').textContent = now ? now.singerName : 'Nobody yet';
   $('#now-title').textContent = now ? cleanTitle(now.title) : 'Add a song to get things going';
   if (now) $('#now-thumb').src = now.thumbnail;
-  $$('#controls button').forEach((b) => (b.disabled = !now));
+  const noScreen = Boolean(now) && state.screenOnline === false;
+  $('#now-eyebrow').textContent = noScreen ? 'Up first' : 'Now singing';
+  $('#now-wait').classList.toggle('hidden', !noScreen);
+  $$('#controls button').forEach((b) => (b.disabled = !now || noScreen));
   renderTime();
 }
 
 function renderTime() {
   const now = state?.nowPlaying;
-  if (!now || !playTimeAt) return void ($('#now-time').textContent = ''); // nothing reported by the TV yet
+  if (!now || !playTimeAt || state.screenOnline === false) return void ($('#now-time').textContent = ''); // nothing reported by the TV yet
   const t = playing ? playTime + (Date.now() - playTimeAt) / 1000 : playTime;
   const total = now.duration ? ` / ${mmss(now.duration)}` : '';
   $('#now-time').textContent = `${playing ? 'Playing' : 'Paused'} · ${mmss(Math.max(0, t))}${total}`;
@@ -349,6 +359,7 @@ async function runSearch(q) {
       $('#results').innerHTML = '<li class="faint" style="display:block;cursor:default">No results. Try different words, or turn off “Karaoke versions only”.</li>';
       return;
     }
+    await Votes.load(socket, lastResults, voterId);
     renderResults();
   } catch (err) {
     $('#results').innerHTML = '';
@@ -365,7 +376,7 @@ function renderResults() {
       return `
         <li data-preview="${i}">
           <img class="thumb" src="${esc(v.thumbnail)}" alt="Preview" loading="lazy">
-          <div><div class="r-title clamp">${esc(v.title)}</div><div class="r-meta">${esc(meta)} · click to preview</div></div>
+          <div><div class="r-title clamp">${esc(v.title)}</div><div class="r-meta">${esc(meta)} · click to preview</div>${Votes.controls(v, i)}</div>
           <button class="btn small${added ? ' added' : ''}" data-add="${i}">${added ? 'Added' : label}</button>
         </li>`;
     })
@@ -416,6 +427,12 @@ async function addVideo(video) {
 }
 
 $('#results').addEventListener('click', async (ev) => {
+  const vote = ev.target.closest('[data-vote]');
+  if (vote) {
+    await Votes.cast(socket, lastResults, vote, voterId).catch(fail);
+    renderResults();
+    return;
+  }
   const btn = ev.target.closest('[data-add]');
   if (btn) {
     if (btn.disabled) return;
@@ -526,9 +543,11 @@ document.addEventListener('keydown', (ev) => {
 const castCh = 'BroadcastChannel' in window ? new BroadcastChannel('karaokefun-cast') : null;
 const screens = {
   tv: { on: false, device: '', via: '', owner: '', playingHere: false },
-  aud: { on: false, device: '' },
+  aud: { on: false, device: '', via: '', owner: '' },
 };
 let tvWindow = null; // the TV window we opened on a connected display
+let audWindow = null; // the audience window we opened on a connected display
+let audWatch = null;
 let tvWatch = null;
 
 function renderScreens() {
@@ -546,10 +565,13 @@ function renderScreens() {
   $('#tv-display').classList.toggle('hidden', tv.on || !extended);
   $('#tv-stop').classList.toggle('hidden', !tv.on);
   $('#screen-aud-status').textContent = aud.on
-    ? `Showing on ${aud.device} (Chromecast). Keep the small cast window open.`
+    ? aud.via === 'display'
+      ? `Showing on ${aud.device} (connected display)`
+      : `Showing on ${aud.device} (Chromecast). Keep the small cast window open.`
     : 'Not on a second screen.';
   $('#screen-aud').classList.toggle('on', aud.on);
   $('#aud-open').classList.toggle('hidden', aud.on);
+  $('#aud-display').classList.toggle('hidden', aud.on || !extended);
   $('#aud-stop').classList.toggle('hidden', !aud.on);
 }
 
@@ -600,6 +622,51 @@ function stopTv() {
   } else castCh?.postMessage({ type: 'stop' }); // the TV tab holds this one
 }
 
+/** Picks which second display to use: the only one, or asks when there are several. */
+async function pickDisplay(what) {
+  if (!window.getScreenDetails) return void toast('This needs Chrome or Edge to find the connected display.', { error: true });
+  let details;
+  try {
+    details = await window.getScreenDetails();
+  } catch {
+    return void toast('Allow “window management” in the address bar so karaokefun can find the display.', { error: true, ms: 6000 });
+  }
+  const others = details.screens.filter((s) => s !== details.currentScreen);
+  if (!others.length) return void toast('No second screen found.', { error: true });
+  if (others.length === 1) {
+    if (screens.tv.via === 'display' && !confirm(`Your only second screen is already showing the singer screen. Put the ${what} there too? It will cover it.`)) return;
+    return others[0];
+  }
+  const answer = prompt(`Which screen for the ${what}?\n${others.map((s, i) => `${i + 1}: ${s.label || `Display ${i + 1}`}`).join('\n')}`, '1');
+  return others[Number(answer) - 1];
+}
+
+async function useAudienceDisplay() {
+  const target = await pickDisplay('audience screen');
+  if (!target) return;
+  audWindow = window.open(
+    `/a/${code}?fs=1${joinToken ? `#j=${joinToken}` : ''}`,
+    'karaokefun-audience-display',
+    `popup=yes,left=${target.left},top=${target.top},width=${target.width},height=${target.height}`,
+  );
+  if (!audWindow) return void toast('The browser blocked the window. Allow pop-ups for this site and try again.', { error: true, ms: 6000 });
+  screens.aud = { on: true, device: target.label || 'the connected display', via: 'display', owner: 'console' };
+  renderScreens();
+  toast('Click that screen once for full screen.', { ms: 5000 });
+  clearInterval(audWatch);
+  audWatch = setInterval(() => audWindow?.closed && stopAudience(), 1000);
+}
+
+function stopAudience() {
+  if (audWindow) {
+    clearInterval(audWatch);
+    if (!audWindow.closed) audWindow.close();
+    audWindow = null;
+    screens.aud = { on: false, device: '', via: '', owner: '' };
+    renderScreens();
+  } else castCh?.postMessage({ type: 'stop-audience' });
+}
+
 function openAudienceCast() {
   const win = window.open(
     `/audience-cast?code=${encodeURIComponent(code)}${joinToken ? `#j=${joinToken}` : ''}`,
@@ -617,7 +684,7 @@ if (castCh) {
       renderScreens();
     }
     if (m?.type === 'audience') {
-      screens.aud = { on: m.on, device: m.device };
+      screens.aud = { on: m.on, device: m.device, via: 'cast', owner: m.on ? 'cast-window' : '' };
       renderScreens();
     }
     if (m?.type === 'stop') CastSender.stop(); // a no-op unless this tab holds the session
@@ -625,9 +692,34 @@ if (castCh) {
   castCh.postMessage({ type: 'ask' });
 }
 
+// The host phone's QR code carries the host key, so it stays hidden until asked for (this screen may be shared).
+$('#host-qr-toggle').addEventListener('click', () => {
+  const box = $('#host-qr-box');
+  const show = box.classList.contains('hidden');
+  if (show) {
+    if (!joinBase || !hostKey) return toast('Not ready yet. Try again in a moment.', { error: true });
+    $('#host-qr').src = `/api/qr?url=${encodeURIComponent(`${joinBase}#host=${hostKey}`)}`;
+  } else $('#host-qr').removeAttribute('src');
+  box.classList.toggle('hidden', !show);
+  $('#host-qr-toggle').textContent = show ? 'Hide host phone QR' : 'Show host phone QR';
+});
+
+// The same host key works on any device: the phone view on a phone, this console on a laptop.
+if (hostKey) $('#phone-view').href = `/r/${code}#host=${hostKey}`;
+$('#copy-console-link').addEventListener('click', async () => {
+  if (!hostKey) return toast('Not ready yet. Try again in a moment.', { error: true });
+  try {
+    await navigator.clipboard.writeText(`${location.origin}/console/${code}#host=${hostKey}`);
+    toast('Copied. Anyone with this link can run the party, so only send it to yourself.', { ms: 5000 });
+  } catch {
+    toast('Your browser would not let me copy that.', { error: true });
+  }
+});
+
 $('#tv-display').addEventListener('click', useDisplay);
 $('#tv-stop').addEventListener('click', stopTv);
 $('#aud-open').addEventListener('click', openAudienceCast);
-$('#aud-stop').addEventListener('click', () => castCh?.postMessage({ type: 'stop-audience' }));
+$('#aud-stop').addEventListener('click', stopAudience);
+$('#aud-display').addEventListener('click', useAudienceDisplay);
 window.screen?.addEventListener?.('change', renderScreens);
 renderScreens();

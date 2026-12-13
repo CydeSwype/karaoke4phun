@@ -46,6 +46,11 @@ async function join(name) {
     $('#me').classList.remove('hidden');
     $('#host-badge').classList.toggle('hidden', !isAdmin);
     $('#host-tab').classList.toggle('hidden', !isAdmin);
+    // The same host on a laptop: point them at the big-screen view of the same controls (same key, nothing to sign in to).
+    if (isAdmin && matchMedia('(min-width: 900px) and (pointer: fine)').matches) {
+      $('#console-link').href = `/console/${code}#host=${hostKey}`;
+      $('#console-banner').classList.remove('hidden');
+    }
     if (isAdmin) CastSender.init({ party: () => ({ code, hostKey }) });
     $('#name-screen').classList.add('hidden');
     $('#app').classList.remove('hidden');
@@ -117,7 +122,10 @@ function render() {
 
 function renderNow() {
   const now = state.nowPlaying;
-  $('#controls').classList.toggle('hidden', !canControl());
+  const noScreen = Boolean(now) && state.screenOnline === false;
+  $('#controls').classList.toggle('hidden', !canControl() || noScreen);
+  $('#now-eyebrow').textContent = noScreen ? 'Up first' : 'Now singing';
+  $('#now-wait').classList.toggle('hidden', !noScreen);
   $('#now-card').classList.toggle('empty', !now);
   $('#now-singer').textContent = now ? now.singerName : 'Nobody yet';
   $('#now-title').textContent = now ? cleanTitle(now.title) : 'Add a song to get things going';
@@ -238,7 +246,7 @@ function renderResults() {
       return `
         <li data-preview="${i}">
           <img class="thumb" src="${esc(v.thumbnail)}" alt="Preview" loading="lazy">
-          <div><div class="r-title clamp">${esc(v.title)}</div><div class="r-meta">${esc(meta)} · <span class="dim">tap to preview</span></div></div>
+          <div><div class="r-title clamp">${esc(v.title)}</div><div class="r-meta">${esc(meta)} · <span class="dim">tap to preview</span></div>${isAdmin ? Votes.controls(v, i) : ''}</div>
           <button class="btn small add${added ? ' added' : ''}" data-add="${i}">${added ? 'Added' : label}</button>
         </li>`;
     })
@@ -285,6 +293,7 @@ async function runSearch(q) {
       $('#results').innerHTML = '<li class="faint" style="display:block">No results. Try different words, or turn off “Karaoke versions only”.</li>';
       return;
     }
+    if (isAdmin) await Votes.load(socket, lastResults);
     renderResults();
   } catch (err) {
     $('#results').innerHTML = '';
@@ -332,6 +341,12 @@ async function addVideo(video) {
 }
 
 $('#results').addEventListener('click', async (ev) => {
+  const vote = ev.target.closest('[data-vote]');
+  if (vote) {
+    await Votes.cast(socket, lastResults, vote).catch((e) => toast(e.message, { error: true }));
+    renderResults();
+    return;
+  }
   const btn = ev.target.closest('[data-add]');
   if (btn) {
     if (btn.disabled) return;

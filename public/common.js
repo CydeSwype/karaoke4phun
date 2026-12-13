@@ -58,3 +58,36 @@ const store = {
 // Keep the phone pages fixed like an app: iOS Safari ignores user-scalable=no, so block pinch-zoom here too.
 ['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault()));
 document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
+/**
+ * Thumbs up/down on search results, for hosts. Votes from all hosts re-rank future searches for everyone (liked
+ * versions first, poor ones last). A host's own votes show highlighted; tapping the same thumb again takes it back.
+ */
+const Votes = {
+  mine: {}, // videoId -> 1 | -1, this host's own votes
+  controls(v, i) {
+    const score = v.rating?.score ?? 0;
+    const mine = this.mine[v.videoId] ?? 0;
+    return `<span class="votes">
+      <button class="vote${mine > 0 ? ' on' : ''}" data-vote="${i}" data-value="1" aria-label="Good karaoke version" title="Good karaoke version">👍</button>
+      <button class="vote${mine < 0 ? ' on down' : ''}" data-vote="${i}" data-value="-1" aria-label="Poor karaoke version" title="Poor version, show these lower">👎</button>
+      ${score ? `<span class="vote-score">${score > 0 ? '+' : ''}${score}</span>` : ''}
+    </span>`;
+  },
+  async load(socket, results, voterId) {
+    try {
+      const res = await call(socket, 'song:myratings', { videoIds: results.map((r) => r.videoId), voterId });
+      Object.assign(this.mine, res.mine);
+    } catch { /* not a host, or offline: the buttons just show no history */ }
+  },
+  /** Applies the tap on a vote button to the matching result. Returns false if it failed. */
+  async cast(socket, results, btn, voterId) {
+    const v = results[Number(btn.dataset.vote)];
+    const want = Number(btn.dataset.value);
+    const value = (this.mine[v.videoId] ?? 0) === want ? 0 : want;
+    const res = await call(socket, 'song:rate', { videoId: v.videoId, value, voterId });
+    if (value) this.mine[v.videoId] = value;
+    else delete this.mine[v.videoId];
+    v.rating = { up: res.up, down: res.down, score: res.score };
+  },
+};

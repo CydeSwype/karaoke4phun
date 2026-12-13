@@ -86,6 +86,7 @@
         a party in progress. A party is deleted after about 12 hours without activity.</li>
       <li><strong>Blocked guests:</strong> if a host removes and blocks a guest, we keep a one-way hash of their device ID
         (and of their network address, when it differs from the host's) for up to 3 hours so they can't rejoin.</li>
+      <li><strong>Song ratings:</strong> when a host gives a karaoke video a thumbs up or down, we keep the video's ID and a one-way hash of that host's device ID, so each host has one vote per video. These ratings are not tied to a party or a name and are kept to improve search ordering.</li>
       <li><strong>Anonymous usage statistics</strong> (described above) are kept for up to 13 months, then deleted.</li>
       <li><strong>Cached YouTube search results</strong> are deleted after 7 days, and in any case within 30 days.</li>
       <li><strong>Rate-limit counters</strong> reset within an hour. <strong>Web server logs</strong> are kept for up to

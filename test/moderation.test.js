@@ -98,6 +98,29 @@ test('the audience screen only learns the join token if it already had it (so it
   assert.equal(right.joinToken, joinToken);
 });
 
+test('the room knows whether a singer screen is connected, and drops stale playback when it goes', async () => {
+  const { tv, sam } = await party();
+  const next = (pred) => new Promise((resolve) => {
+    const on = (s) => { if (pred(s)) { sam.off('room:state', on); resolve(s); } };
+    sam.on('room:state', on);
+  });
+  // A phone claiming to be a screen is ignored; only the TV counts.
+  sam.emit('screen:ready', { ready: true });
+  const within = (p, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`timed out: ${what}`)), 3000))]);
+  const online = next((s) => s.screenOnline === true);
+  tv.emit('screen:ready', { ready: true });
+  assert.equal((await within(online, 'screen online')).screenOnline, true);
+  tv.emit('player:status', { entryId: 'x', videoId: 'y', playing: true, time: 5 });
+  const offline = next((s) => s.screenOnline === false);
+  const stopped = new Promise((resolve) => {
+    const on = (st) => { if (!st.playing) { sam.off('player:status', on); resolve(st); } };
+    sam.on('player:status', on);
+  });
+  tv.emit('screen:ready', { ready: false });
+  assert.equal((await within(offline, 'screen offline')).screenOnline, false);
+  assert.equal((await within(stopped, 'playback stopped')).playing, false);
+});
+
 test('too many failed join attempts from one address are blocked, even with a right answer', async () => {
   const { code } = await party();
   const s = srv.connect();

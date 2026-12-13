@@ -111,7 +111,6 @@ export class Room {
       singers: [...this.singers.values()],
       pending: this.pending,
       mode: this.mode,
-      screenOnline: this.screenOnline,
       display: this.display,
       joinToken: this.joinToken,
       bans: this.bans,
@@ -276,6 +275,7 @@ export class Room {
       nowPlaying: withName(this.nowPlaying),
       upcoming: this.upcoming().map(withName),
       history: this.history.slice(0, 10).map(withName),
+      screenOnline: this.screenOnline,
       mode: this.mode,
       display: this.display,
       singers: [...this.singers.values()].map((s) => ({

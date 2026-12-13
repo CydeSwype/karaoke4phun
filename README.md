@@ -45,7 +45,17 @@ The **H** key on the main TV shows the host QR code and the audience screen's ad
 - **Screens panel in the console (mission control).** It lists the **singer screen** and the **audience screen** with
   what each is showing on, and a button to connect or disconnect each. The singer screen can go to a Chromecast (the
   Cast icon) or a display plugged into the laptop. The audience screen goes to a second Chromecast through a small
-  helper window the console opens (a browser tab can only hold one cast), which you keep open while it casts.
+  helper window the console opens (a browser tab can only hold one cast), which you keep open while it casts, or to a
+  connected display (**Use connected display** on that row). With no singer screen connected, the console and phones
+  show the first song as "Up first" and nothing plays until one connects. The join card has **Show host phone QR**
+  for pairing the host's phone from the console.
+- **Rating search results.** Hosts (host phone and console) see 👍/👎 on each search result. Votes from all hosts are
+  pooled in `data/ratings.json` (one vote per host per video, stored as hashes), and search re-orders results by
+  score: liked versions first, disliked ones last, unrated ones in YouTube's order.
+- **One host, two views.** The host key works for both the phone view and the laptop console. The phone view offers
+  a link to the console on wide screens, and the console has a Phone view link and a Copy console link button.
+- **How it works.** A "How it works for hosts" panel on the home page walks through setups, cables and audio, joining
+  and the console, with animated steps (`public/explainer.js`).
 - **Slow connections.** The TV loads the next song in a hidden second player once the current one is fully buffered, so
   switching singers doesn't wait on a download.
 - **Trying it on one laptop.** Open `/host` in one window and click **Start the party**. Open the join link in a

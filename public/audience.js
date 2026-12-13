@@ -170,6 +170,13 @@ if (window.top === window) {
   CastSender.init({ as: 'audience', party: () => ({ code, mode: 'audience', joinToken }) });
 }
 
+// Opened by the host console on a connected display: one click or key press goes fullscreen (browsers need it).
+if (new URLSearchParams(location.search).get('fs')) {
+  const goFullscreen = () => document.documentElement.requestFullscreen?.().catch(() => {});
+  document.addEventListener('pointerdown', goFullscreen, { once: true });
+  document.addEventListener('keydown', goFullscreen, { once: true });
+}
+
 Shortcuts.init([['F', 'Fullscreen']]);
 document.addEventListener('keydown', (ev) => {
   if (ev.key.toLowerCase() === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();

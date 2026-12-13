@@ -6,6 +6,7 @@ import { Server } from 'socket.io';
 import QRCode from 'qrcode';
 import { Room, makeRoomCode, isHostKey } from './room.js';
 import { RoomStore } from './roomStore.js';
+import { Ratings, rankByRating, isVideoId } from './ratings.js';
 import { createLimiter, limitRequests } from './ratelimit.js';
 import { search, lookup, parseVideoId, loadCache, hasApiKey, setApiCallHook } from './youtube.js';
 import { Stats } from './stats.js';
@@ -37,6 +38,8 @@ const DATA_DIR = process.env.DATA_DIR || 'data';
 const stats = new Stats({ file: path.resolve(DATA_DIR, 'stats.json') });
 const roomStore = new RoomStore({ file: path.resolve(DATA_DIR, 'rooms.json'), idleMs: ROOM_IDLE_MS });
 const saveRooms = () => roomStore.saveSoon(() => [...rooms.values()]);
+const ratings = new Ratings({ file: path.resolve(DATA_DIR, 'ratings.json') });
+const voteLimiter = createLimiter({ windowMs: 60_000, max: 60 });
 setApiCallHook((endpoint) => stats.count(endpoint === 'search' ? 'apiSearches' : 'apiLookups'));
 
 // Who is connected to which party right now: socket id -> { code, role }.
@@ -101,8 +104,9 @@ app.get('/api/search', limitRequests(searchLimiter, () => stats.count('rateLimit
   stats.count('searches');
   try {
     const id = parseVideoId(q);
-    const results = id ? [await lookup(id)] : await search(q, { karaoke: req.query.karaoke !== '0' });
-    res.json({ results });
+    // Hosts' thumbs up and down re-order results (liked first); unrated ones keep YouTube's order.
+    const found = id ? [await lookup(id)] : await search(q, { karaoke: req.query.karaoke !== '0' });
+    res.json({ results: rankByRating(found, ratings) });
   } catch (err) {
     res.status(err.status ?? 500).json({ error: err.message });
   }
@@ -448,6 +452,25 @@ io.on('connection', (socket) => {
     if (room.playback.playing) noteActivity(room); // a song playing counts as the party being active
   });
 
+  // Hosts rate videos: 1 up, -1 down, 0 to take it back. A host phone is one voter; so is each console browser.
+  const voter = (voterId) => {
+    const id = socket.data.clientId ?? voterId;
+    if (!/^[\w-]{8,64}$/.test(String(id))) throw new Error('Bad voter id');
+    return String(id);
+  };
+  socket.on('song:rate', handle(({ videoId, value, voterId }) => {
+    requireAdmin();
+    if (!isVideoId(videoId)) throw new Error('Bad video id');
+    if (!voteLimiter.hit(socket.id)) throw new Error('Slow down a little');
+    return ratings.vote(String(videoId), voter(voterId), value);
+  }));
+  // What this host has already voted on among these videos, so the buttons show it.
+  socket.on('song:myratings', handle(({ videoIds, voterId }) => {
+    requireAdmin();
+    const ids = (Array.isArray(videoIds) ? videoIds : []).slice(0, 60).map(String).filter(isVideoId);
+    return { mine: ratings.mine(ids, voter(voterId)) };
+  }));
+
   // The TV page says whether it is really the singer screen right now (started, not handed to a Cast device).
   socket.on('screen:ready', ({ ready } = {}) => {
     if (role !== 'tv' || !room) return;
@@ -472,6 +495,7 @@ setInterval(() => {
 
 await loadCache();
 await stats.load();
+await ratings.load();
 
 // Bring back the parties a restart interrupted. Each TV and phone reconnects to its party by itself.
 for (const r of await roomStore.load()) {
@@ -483,7 +507,7 @@ roomStore.getRooms = () => [...rooms.values()];
 // Save stats before a restart (deploys restart the app) so nothing from the last few seconds is lost.
 for (const sig of ['SIGTERM', 'SIGINT']) {
   process.on(sig, async () => {
-    await Promise.all([stats.save().catch(() => {}), roomStore.save().catch(() => {})]);
+    await Promise.all([stats.save().catch(() => {}), roomStore.save().catch(() => {}), ratings.save().catch(() => {})]);
     process.exit(0);
   });
 }
