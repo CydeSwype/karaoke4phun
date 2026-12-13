@@ -4,7 +4,7 @@ import path from 'node:path';
 import express from 'express';
 import { Server } from 'socket.io';
 import QRCode from 'qrcode';
-import { Room, makeRoomCode, isHostKey, CLAIM_LAPSE_MS } from './room.js';
+import { Room, makeRoomCode, isHostKey, CLAIM_LAPSE_MS, SONG_LIMITS_MIN } from './room.js';
 import { RoomStore } from './roomStore.js';
 import { Ratings, rankByRating, isVideoId } from './ratings.js';
 import { createLimiter, limitRequests } from './ratelimit.js';
@@ -358,13 +358,13 @@ io.on('connection', (socket) => {
       if (forSinger.id && r.singers.has(forSinger.id)) singerId = forSinger.id;
       else singerId = r.upsertGuest(forSinger.name).id;
     }
-    const entry = r.addSong(singerId, video);
+    const entry = r.addSong(singerId, video, { isHost: isAdmin });
     stats.songAdded(r.code);
     const startNow = !r.nowPlaying;
     if (startNow) r.advance();
     broadcast(r);
     const position = startNow ? 0 : r.upcoming().findIndex((e) => e.id === entry.id) + 1;
-    return { position, singerName: r.singers.get(singerId).name };
+    return { position, waitSec: startNow ? null : r.waitTimes().get(entry.id) ?? null, singerName: r.singers.get(singerId).name };
   }));
 
   socket.on('song:replace', handle(({ entryId, video }) => {
@@ -436,18 +436,26 @@ io.on('connection', (socket) => {
     saveRooms();
   }));
 
+  // Tonight's recap: everyone in the party may see who sang what (it's what the TV already showed).
+  socket.on('room:recap', handle(() => ({ recap: requireRoom().recap() })));
+
   socket.on('admin:fair', handle(() => {
     const r = requireAdmin();
     r.useFairOrder();
     broadcast(r);
   }));
 
-  socket.on('admin:display', handle(({ sidebar, music, control, scanToJoin }) => {
+  socket.on('admin:display', handle(({ sidebar, music, control, scanToJoin, maxSongMin, scores }) => {
     const r = requireAdmin();
     // Only change the settings that were sent.
     if (sidebar !== undefined) r.display = { ...r.display, sidebar: Boolean(sidebar) };
     if (music !== undefined) r.display = { ...r.display, music: Boolean(music) };
     if (scanToJoin !== undefined) r.display = { ...r.display, scanToJoin: Boolean(scanToJoin) };
+    if (scores !== undefined) r.display = { ...r.display, scores: Boolean(scores) };
+    if (maxSongMin !== undefined) {
+      if (!SONG_LIMITS_MIN.includes(Number(maxSongMin))) throw new Error('Unknown song length limit');
+      r.display = { ...r.display, maxSongMin: Number(maxSongMin) };
+    }
     if (control !== undefined) {
       if (!['host', 'singer'].includes(control)) throw new Error('Unknown setting');
       r.display = { ...r.display, control };

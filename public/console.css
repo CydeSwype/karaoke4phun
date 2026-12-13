@@ -144,3 +144,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .fav-panel input { width: 100%; margin: 8px 0; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); }
 .fav-panel .results { max-height: 280px; overflow: auto; }
 .fav-actions { display: inline-flex; align-items: center; gap: 4px; }
+
+/* ---- song length limit and joke scores ---- */
+.too-long { color: var(--accent-2); font-weight: 600; }
+.h-score { display: inline-block; padding: 0 7px; border-radius: 99px; font-size: 12px; font-weight: 700; color: var(--accent-ink); background: var(--accent-2); }

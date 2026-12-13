@@ -137,3 +137,15 @@ a.btn { display: inline-block; text-decoration: none; }
 
 .claim { display: grid; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .claim .btn { width: 100%; }
+
+/* ---- joke score after each song ---- */
+.score-pop {
+  position: absolute; top: 5vh; left: 50%; transform: translateX(-50%); z-index: 5; text-align: center;
+  padding: 2.2vh 3vw; border-radius: 24px; background: rgba(23, 20, 31, .94); border: 1px solid var(--line);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .6); animation: score-in .6s var(--ease);
+}
+.score-pop .eyebrow { margin: 0; }
+.sp-score { margin: 0; font: 800 clamp(56px, 9vw, 150px)/1 var(--font-display); letter-spacing: -.04em; background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sp-who { margin: .2em 0 0; font: 800 clamp(20px, 2.4vw, 38px) var(--font-display); }
+.sp-line { margin: .2em 0 0; font-size: clamp(16px, 1.6vw, 26px); color: var(--text-dim); }
+@keyframes score-in { from { opacity: 0; transform: translateX(-50%) scale(.7); } }

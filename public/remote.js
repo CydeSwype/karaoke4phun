@@ -118,7 +118,12 @@ socket.on('player:status', (s) => {
   renderPlayPause();
 });
 socket.on('room:state', (s) => {
+  const limitChanged = state && state.display?.maxSongMin !== s.display?.maxSongMin;
   state = s;
+  Waits.set(s.upcoming);
+  if (limitChanged && lastResults.length) renderResults();
+  // The joke score for your own song, as it ends (the TV shows everyone's).
+  Scores.check(s.history, (e) => e.singerId === clientId && toast(`🎤 You scored ${e.score}! ${e.line}`, { ms: 6000 }));
   if (replacing && !s.upcoming.some((e) => e.id === replacing.id)) stopReplacing();
   render();
 });
@@ -179,7 +184,7 @@ function renderQueue() {
         <li class="${mine ? 'mine' : ''}" data-id="${esc(e.id)}">
           <span class="n">${i + 1}</span>
           <img class="thumb" src="${esc(e.thumbnail)}" alt="Preview" data-act="preview" loading="lazy">
-          <div><div class="who">${esc(mine ? `${e.singerName} (you)` : e.singerName)}</div><div class="what clamp">${esc(cleanTitle(e.title))}</div></div>
+          <div><div class="who">${esc(mine ? `${e.singerName} (you)` : e.singerName)}${Waits.label(e.id)}</div><div class="what clamp">${esc(cleanTitle(e.title))}</div></div>
           ${canEdit ? `<button class="more" data-act="more" aria-label="Song options" aria-expanded="${open}">⋯</button>` : '<span></span>'}
           ${actions}
         </li>`;
@@ -193,14 +198,26 @@ function renderQueue() {
   banner.classList.toggle('hidden', !isAdmin || state.mode !== 'custom');
   banner.innerHTML = '<div>Custom order: new songs go to the end.</div><button class="btn ghost small" data-act="fair">Use fair rotation</button>';
 
+  $('#recap-btn').classList.toggle('hidden', !state.history?.length);
+  renderWaits();
+}
+
+/** Your place in line, with roughly how long until you sing, and the queue's wait labels. */
+function renderWaits() {
+  if (!state) return;
+  Waits.tick($('#queue'), playing);
+  const list = state.upcoming;
   const myNext = list.findIndex((e) => e.singerId === clientId);
   const singingNow = state.nowPlaying?.singerId === clientId;
   const turn = $('#my-turn');
   turn.classList.toggle('hidden', !singingNow && myNext === -1);
+  const wait = myNext === -1 ? null : Waits.get(list[myNext].id, playing);
+  const when = wait === null ? '' : wait < 60 ? ', any minute now' : `, in ${fmtWait(wait)}`;
   if (singingNow) turn.innerHTML = "🎤 <strong>You're up!</strong> Grab the mic.";
-  else if (myNext === 0) turn.innerHTML = "You're <strong>next</strong> — get ready!";
-  else if (myNext > 0) turn.innerHTML = `Your next song is <strong>#${myNext + 1}</strong> in line.`;
+  else if (myNext === 0) turn.innerHTML = `You're <strong>next</strong>${when}. Get ready!`;
+  else if (myNext > 0) turn.innerHTML = `Your next song is <strong>#${myNext + 1}</strong> in line${when}.`;
 }
+setInterval(renderWaits, 15_000);
 
 function renderForSinger() {
   $('#for-row').classList.toggle('hidden', !isAdmin || Boolean(replacing));
@@ -221,6 +238,8 @@ function renderHostTab() {
   $('#tv-music').checked = state.display?.music !== false;
   $('#tv-control').value = state.display?.control ?? 'singer';
   $('#tv-scan').checked = !!state.display?.scanToJoin;
+  $('#tv-maxlen').value = String(state.display?.maxSongMin ?? 0);
+  $('#tv-scores').checked = state.display?.scores !== false;
   const custom = state.mode === 'custom';
   $('#order-desc').textContent = custom
     ? 'Custom order you set. New songs go to the end.'
@@ -256,11 +275,14 @@ function renderResults() {
     .map((v, i) => {
       const added = !replacing && addedIds.has(v.videoId);
       const meta = [v.channel, fmtDuration(v.duration)].filter(Boolean).join(' · ');
+      // Over the host's song length limit: guests can't add it; the host is just warned.
+      const tooLong = overLimit(v, state?.display);
+      const blocked = tooLong && !isAdmin;
       return `
         <li data-preview="${i}">
           <img class="thumb" src="${esc(v.thumbnail)}" alt="Preview" loading="lazy">
-          <div><div class="r-title clamp">${esc(v.title)}</div><div class="r-meta">${esc(meta)} · <span class="dim">tap to preview</span></div>${isAdmin ? Votes.controls(v, i) + ' ' + Favs.star(v, i) : ''}</div>
-          <button class="btn small add${added ? ' added' : ''}" data-add="${i}">${added ? 'Added' : label}</button>
+          <div><div class="r-title clamp">${esc(v.title)}</div><div class="r-meta">${esc(meta)} · ${tooLong ? `<span class="too-long">${esc(tooLong)}</span>` : '<span class="dim">tap to preview</span>'}</div>${isAdmin ? Votes.controls(v, i) + ' ' + Favs.star(v, i) : ''}</div>
+          <button class="btn small add${added ? ' added' : ''}" data-add="${i}" ${blocked ? 'disabled' : ''}>${blocked ? 'Too long' : added ? 'Added' : label}</button>
         </li>`;
     })
     .join('');
@@ -340,10 +362,11 @@ async function addVideo(video) {
   if (forSinger === null) return false;
   if (!forSinger && addedIds.has(video.videoId) && !confirm('You already added this one. Add it again?')) return false;
   try {
-    const { position, singerName } = await call(socket, 'song:add', { video, forSinger });
+    const { position, waitSec, singerName } = await call(socket, 'song:add', { video, forSinger });
     if (!forSinger) addedIds.add(video.videoId);
     const who = forSinger ? `${singerName} is` : "you're";
-    toast(position === 0 ? `Playing now for ${singerName} 🎤` : `Added — ${who} #${position} in line`);
+    const when = Number.isFinite(waitSec) ? `, ${waitSec < 60 ? 'any minute now' : `${fmtWait(waitSec)} away`}` : '';
+    toast(position === 0 ? `Playing now for ${singerName} 🎤` : `Added — ${who} #${position} in line${when}`);
     if ($('#for-singer').value === 'new') renderForSinger();
     renderResults();
     return true;
@@ -500,6 +523,13 @@ $('#tv-music').addEventListener('change', (ev) =>
 $('#tv-scan').addEventListener('change', (ev) =>
   call(socket, 'admin:display', { scanToJoin: ev.target.checked }).catch((e) => toast(e.message, { error: true })),
 );
+$('#tv-maxlen').addEventListener('change', (ev) =>
+  call(socket, 'admin:display', { maxSongMin: Number(ev.target.value) }).catch((e) => toast(e.message, { error: true })),
+);
+$('#tv-scores').addEventListener('change', (ev) =>
+  call(socket, 'admin:display', { scores: ev.target.checked }).catch((e) => toast(e.message, { error: true })),
+);
+$('#recap-btn').addEventListener('click', () => Recap.open(socket));
 
 async function refreshBans() {
   if (!isAdmin) return;

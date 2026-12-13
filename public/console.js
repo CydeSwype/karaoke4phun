@@ -77,7 +77,10 @@ socket.on('player:status', (s) => {
   renderPlayPause();
 });
 socket.on('room:state', (s) => {
+  const limitChanged = state && state.display?.maxSongMin !== s.display?.maxSongMin;
   state = s;
+  Waits.set(s.upcoming);
+  if (limitChanged && lastResults.length) renderResults();
   if (replacing && !s.upcoming.some((e) => e.id === replacing.id)) stopReplacing();
   render();
 });
@@ -135,7 +138,7 @@ function renderQueue() {
       <li draggable="true" data-id="${esc(e.id)}">
         <span class="n">${i + 1}</span>
         <img class="thumb" src="${esc(e.thumbnail)}" alt="Preview" data-act="preview" loading="lazy" draggable="false">
-        <div><div class="who">${esc(e.singerName)}</div><div class="what clamp">${esc(cleanTitle(e.title))}</div></div>
+        <div><div class="who">${esc(e.singerName)}${Waits.label(e.id)}</div><div class="what clamp">${esc(cleanTitle(e.title))}</div></div>
         <div class="row-actions">
           ${Favs.star(e, e.id, 'data-star-q')}
           <button data-act="top" title="Play next" aria-label="Play next" ${i === 0 ? 'disabled' : ''}>⤒</button>
@@ -151,12 +154,14 @@ function renderQueue() {
   const custom = state.mode === 'custom';
   $('#fair-btn').classList.toggle('hidden', !custom);
   $('#order-note').textContent = custom ? 'Custom order: new songs go to the end.' : 'Fair rotation: one song per singer per round.';
+  Waits.tick($('#queue'), playing);
 }
+setInterval(() => state && Waits.tick($('#queue'), playing), 15_000);
 
 function renderHistory() {
   const h = state.history ?? [];
   $('#history-card').classList.toggle('hidden', h.length === 0);
-  $('#history').innerHTML = h.map((e, i) => `<li><strong>${esc(e.singerName)}</strong> · ${esc(cleanTitle(e.title))} ${Favs.star(e, i, 'data-star-h')}</li>`).join('');
+  $('#history').innerHTML = h.map((e, i) => `<li><strong>${esc(e.singerName)}</strong> · ${esc(cleanTitle(e.title))}${Number.isFinite(e.score) ? ` <span class="h-score" title="Joke score">${e.score}</span>` : ''} ${Favs.star(e, i, 'data-star-h')}</li>`).join('');
 }
 
 function renderForSinger() {
@@ -178,6 +183,8 @@ function renderSettings() {
   $('#tv-music').checked = state.display?.music !== false;
   $('#tv-control').value = state.display?.control ?? 'singer';
   $('#tv-scan').checked = !!state.display?.scanToJoin;
+  $('#tv-maxlen').value = String(state.display?.maxSongMin ?? 0);
+  $('#tv-scores').checked = state.display?.scores !== false;
 }
 
 function renderSingers() {
@@ -230,6 +237,9 @@ $('#bans').addEventListener('click', (ev) => {
   if (unban) call(socket, 'admin:unban', { banId: unban.dataset.unban }).then(refreshBans).catch(fail);
 });
 $('#tv-scan').addEventListener('change', (ev) => call(socket, 'admin:display', { scanToJoin: ev.target.checked }).catch(fail));
+$('#tv-maxlen').addEventListener('change', (ev) => call(socket, 'admin:display', { maxSongMin: Number(ev.target.value) }).catch(fail));
+$('#tv-scores').addEventListener('change', (ev) => call(socket, 'admin:display', { scores: ev.target.checked }).catch(fail));
+$('#recap-btn').addEventListener('click', () => Recap.open(socket));
 
 let audienceBase = null;
 function renderAudienceLink() {
@@ -431,10 +441,11 @@ function renderResults() {
     .map((v, i) => {
       const added = !replacing && addedIds.has(v.videoId);
       const meta = [v.channel, fmtDuration(v.duration)].filter(Boolean).join(' · ');
+      const tooLong = overLimit(v, state?.display); // the host may still add it
       return `
         <li data-preview="${i}">
           <img class="thumb" src="${esc(v.thumbnail)}" alt="Preview" loading="lazy">
-          <div><div class="r-title clamp">${esc(v.title)}</div><div class="r-meta">${esc(meta)} · click to preview</div>${Votes.controls(v, i)} ${Favs.star(v, i)}</div>
+          <div><div class="r-title clamp">${esc(v.title)}</div><div class="r-meta">${esc(meta)} · ${tooLong ? `<span class="too-long" title="Guests can't add this one. You can.">${esc(tooLong)}</span>` : 'click to preview'}</div>${Votes.controls(v, i)} ${Favs.star(v, i)}</div>
           <button class="btn small${added ? ' added' : ''}" data-add="${i}">${added ? 'Added' : label}</button>
         </li>`;
     })
@@ -472,9 +483,10 @@ async function addVideo(video) {
   const forSinger = chosenSinger();
   if (!forSinger) return false;
   try {
-    const { position, singerName } = await call(socket, 'song:add', { video, forSinger });
+    const { position, waitSec, singerName } = await call(socket, 'song:add', { video, forSinger });
     addedIds.add(video.videoId);
-    toast(position === 0 ? `Playing now for ${singerName} 🎤` : `Added for ${singerName}: #${position} in line`);
+    const when = Number.isFinite(waitSec) ? `, ${waitSec < 60 ? 'any minute now' : fmtWait(waitSec)}` : '';
+    toast(position === 0 ? `Playing now for ${singerName} 🎤` : `Added for ${singerName}: #${position} in line${when}`);
     if (forSinger.name) $('#new-singer').value = ''; // they exist now; pick them from the list next time
     renderResults();
     return true;
