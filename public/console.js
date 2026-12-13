@@ -633,7 +633,7 @@ function renderScreens() {
       ? 'The TV tab on this computer is playing the party.'
       : 'Not on a TV from here yet.';
   $('#screen-tv').classList.toggle('on', tv.on);
-  $('#cast-console').classList.toggle('hidden', tv.on);
+  $('#tv-cast').classList.toggle('hidden', tv.on);
   $('#tv-display').classList.toggle('hidden', tv.on || !extended);
   $('#tv-stop').classList.toggle('hidden', !tv.on);
   $('#screen-aud-status').textContent = aud.on
@@ -789,6 +789,9 @@ $('#copy-console-link').addEventListener('click', async () => {
 });
 
 $('#tv-display').addEventListener('click', useDisplay);
+$('#tv-cast').addEventListener('click', async () => {
+  if (!(await CastSender.request())) toast('Casting needs Chrome on a computer. On a phone, use the Cast button on the TV page instead.', { error: true, ms: 6000 });
+});
 $('#tv-stop').addEventListener('click', stopTv);
 $('#aud-open').addEventListener('click', openAudienceCast);
 $('#aud-stop').addEventListener('click', stopAudience);

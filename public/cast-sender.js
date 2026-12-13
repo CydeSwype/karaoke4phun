@@ -79,5 +79,11 @@ const CastSender = (() => {
     stop() {
       if (ready) context().endCurrentSession(true);
     },
+    /** Open Chrome's device picker. Resolves false when casting isn't possible here (not Chrome, or the Cast script didn't load). */
+    async request() {
+      if (!ready) return false;
+      try { await context().requestSession(); } catch { /* the picker was closed without choosing */ }
+      return true;
+    },
   };
 })();
