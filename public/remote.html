@@ -96,6 +96,7 @@
         <ul id="fav-list" class="results"></ul>
         <p class="faint small-note">Only you see these. They stay with this room.</p>
       </details>
+      <div id="search-status" class="banner hidden" role="status"></div>
       <form id="search-form" class="search">
         <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Song or artist">
         <button class="btn">Search</button>
@@ -105,6 +106,15 @@
         <span>Karaoke versions only</span>
       </label>
       <p id="search-hint" class="hint faint"></p>
+      <div id="paste-help" class="paste-help">
+        <p id="paste-why" class="paste-why hidden"></p>
+        <div class="paste-row">
+          <span class="faint">Can’t find it?</span>
+          <a id="yt-search" class="btn ghost small" href="https://www.youtube.com/results?search_query=karaoke" target="_blank" rel="noopener">Find it on YouTube</a>
+          <button id="paste-btn" class="btn ghost small" type="button">Paste link</button>
+        </div>
+        <p id="paste-steps" class="faint small-note hidden">On YouTube, tap <strong>Share</strong> → <strong>Copy link</strong>, come back here and tap <strong>Paste link</strong>.</p>
+      </div>
       <ul id="results" class="results"></ul>
       <p class="hint faint" style="font-size:12px">Search by YouTube ·
         <a class="faint" href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube Terms</a> ·

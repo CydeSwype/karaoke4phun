@@ -47,6 +47,7 @@ async function join(name) {
     $('#me').classList.remove('hidden');
     $('#host-badge').classList.toggle('hidden', !isAdmin);
     $('#host-tab').classList.toggle('hidden', !isAdmin);
+    renderSearchStatus();
     // The same host on a laptop: point them at the big-screen view of the same controls (same key, nothing to sign in to).
     if (isAdmin && matchMedia('(min-width: 900px) and (pointer: fine)').matches) {
       $('#console-link').href = `/console/${code}#host=${hostKey}`;
@@ -301,20 +302,101 @@ $$('.tab').forEach((tab) => tab.addEventListener('click', () => showTab(tab.data
 
 // ---- search ---------------------------------------------------------------------
 
+// Song search runs on a daily YouTube quota. When it's out (or not set up), guests find the song on YouTube
+// themselves and paste its link, which costs no quota. `search` is { status: 'ok'|'low'|'out'|'off', resetsAt }.
+let searchState = { status: 'ok' };
+
+function setSearchState(next) {
+  if (next?.status) searchState = next;
+  renderSearchStatus();
+}
+
+function renderSearchStatus() {
+  const { status } = searchState;
+  const down = status === 'out' || status === 'off';
+  const banner = $('#search-status');
+  let msg = '';
+  if (status === 'out') {
+    msg = isAdmin
+      ? 'Song search is used up for today and comes back at midnight Pacific. Guests can still add songs by pasting YouTube links, and searches someone already ran still work.'
+      : 'Song search is resting until tomorrow. You can still add any song by pasting its YouTube link.';
+  } else if (status === 'low' && isAdmin) {
+    msg = 'Song search is running low today. If it runs out, guests can still paste YouTube links.';
+  }
+  banner.textContent = msg;
+  banner.classList.toggle('hidden', !msg);
+  banner.classList.toggle('warn', Boolean(msg));
+  if (status === 'off') {
+    $('#q').placeholder = 'Paste a YouTube link';
+    $('#search-hint').textContent = 'Search isn’t set up on this party yet. Find the karaoke video on YouTube, tap Share → Copy link, and paste it here.';
+    $('.toggle').classList.add('hidden');
+  } else {
+    $('#q').placeholder = status === 'out' ? 'Paste a YouTube link (or try a search)' : 'Song or artist';
+    $('#search-hint').textContent = '';
+  }
+  showPasteHelp(down);
+}
+
+/** Makes the paste-a-link row big, with an optional reason above it, or shrinks it back to a one-line tip. */
+function showPasteHelp(prominent, why = '') {
+  $('#paste-help').classList.toggle('prominent', prominent);
+  $('#paste-steps').classList.toggle('hidden', !prominent);
+  $('#paste-why').textContent = why;
+  $('#paste-why').classList.toggle('hidden', !why);
+}
+
+/** Points "Find it on YouTube" at what they typed, so the YouTube app opens on the right search. */
+function updateYouTubeLink() {
+  const typed = $('#q').value.trim();
+  const words = typed && !parseVideoLink(typed) ? typed : '';
+  const karaoke = $('#karaoke-only').checked && !/karaoke|instrumental/i.test(words) ? ' karaoke' : '';
+  $('#yt-search').href = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${words}${karaoke}`.trim() || 'karaoke')}`;
+}
+
+/** True for text that looks like a YouTube video link (the server does the real check). */
+const parseVideoLink = (text) => /^\s*https?:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\//i.test(text);
+
 fetch('/api/config')
   .then((r) => r.json())
-  .then(({ searchEnabled }) => {
-    if (!searchEnabled) {
-      $('#q').placeholder = 'Paste a YouTube link';
-      $('#search-hint').textContent = 'Search isn’t set up on this party yet. Find the karaoke video in the YouTube app, tap Share → Copy link, and paste it here.';
-      $('.toggle').classList.add('hidden');
-    } else {
-      $('#search-hint').textContent = 'Tip: you can also paste a YouTube link.';
-    }
-  });
+  .then(({ searchEnabled, search }) => setSearchState(search ?? { status: searchEnabled ? 'ok' : 'off' }))
+  .catch(() => {});
+
+$('#q').addEventListener('input', updateYouTubeLink);
+// Pasting a YouTube link adds it straight away: no need to press Search.
+$('#q').addEventListener('paste', () => setTimeout(() => {
+  const v = $('#q').value.trim();
+  if (parseVideoLink(v)) {
+    $('#q').blur();
+    runSearch(v);
+  }
+}));
+
+$('#paste-btn').addEventListener('click', async () => {
+  let text = '';
+  try {
+    text = (await navigator.clipboard.readText()).trim();
+  } catch {
+    // The browser didn't let us read the clipboard; they can paste by hand.
+  }
+  if (parseVideoLink(text)) {
+    $('#q').value = text;
+    updateYouTubeLink();
+    runSearch(text);
+    return;
+  }
+  $('#q').value = '';
+  $('#q').focus();
+  showPasteHelp(true);
+  toast(text
+    ? 'That doesn’t look like a YouTube link. On YouTube, tap Share → Copy link, then try again.'
+    : 'Long-press the box above and tap Paste to drop in the YouTube link.', { ms: 6000 });
+});
 
 $('#karaoke-only').checked = store.get('karaokeOnly') !== '0';
-$('#karaoke-only').addEventListener('change', (ev) => store.set('karaokeOnly', ev.target.checked ? '1' : '0'));
+$('#karaoke-only').addEventListener('change', (ev) => {
+  store.set('karaokeOnly', ev.target.checked ? '1' : '0');
+  updateYouTubeLink();
+});
 
 async function runSearch(q) {
   $('#results').innerHTML = '<li class="faint" style="display:block">Searching…</li>';
@@ -322,10 +404,20 @@ async function runSearch(q) {
     const karaoke = $('#karaoke-only').checked ? '1' : '0';
     const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&karaoke=${karaoke}`);
     const body = await res.json();
-    if (!res.ok) throw new Error(body.error || 'Search failed');
+    if (body.search) setSearchState(body.search);
+    if (!res.ok) {
+      // Search is out or broken: don't show an error, show the way around it.
+      if (['quota', 'off', 'unavailable'].includes(body.code)) {
+        $('#results').innerHTML = '';
+        showPasteHelp(true, body.error);
+        return;
+      }
+      throw new Error(body.error || 'Search failed');
+    }
+    if (searchState.status === 'ok' || searchState.status === 'low') showPasteHelp(false);
     lastResults = body.results;
     if (!lastResults.length) {
-      $('#results').innerHTML = '<li class="faint" style="display:block">No results. Try different words, or turn off “Karaoke versions only”.</li>';
+      $('#results').innerHTML = '<li class="faint" style="display:block">No results. Try different words, turn off “Karaoke versions only”, or find it on YouTube and paste the link.</li>';
       return;
     }
     if (isAdmin) await Votes.load(socket, lastResults);
