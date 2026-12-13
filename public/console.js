@@ -57,6 +57,7 @@ async function join() {
     renderJoinQr();
     renderAudienceLink();
     joined = true;
+    Favs.load(socket);
     setConn('Connected', 'ok');
   } catch (err) {
     setConn('Not connected', 'bad');
@@ -85,6 +86,7 @@ socket.connect();
 // ---- rendering ------------------------------------------------------------------
 
 function render() {
+  renderClaim();
   renderNow();
   renderQueue();
   renderHistory();
@@ -101,6 +103,7 @@ function renderNow() {
   $('#now-singer').textContent = now ? now.singerName : 'Nobody yet';
   $('#now-title').textContent = now ? cleanTitle(now.title) : 'Add a song to get things going';
   if (now) $('#now-thumb').src = now.thumbnail;
+  $('#now-star').innerHTML = now ? Favs.star(now, 'now', 'data-star-now') : '';
   const noScreen = Boolean(now) && state.screenOnline === false;
   $('#now-eyebrow').textContent = noScreen ? 'Up first' : 'Now singing';
   $('#now-wait').classList.toggle('hidden', !noScreen);
@@ -134,6 +137,7 @@ function renderQueue() {
         <img class="thumb" src="${esc(e.thumbnail)}" alt="Preview" data-act="preview" loading="lazy" draggable="false">
         <div><div class="who">${esc(e.singerName)}</div><div class="what clamp">${esc(cleanTitle(e.title))}</div></div>
         <div class="row-actions">
+          ${Favs.star(e, e.id, 'data-star-q')}
           <button data-act="top" title="Play next" aria-label="Play next" ${i === 0 ? 'disabled' : ''}>⤒</button>
           <button data-act="up" title="Move up" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>▲</button>
           <button data-act="down" title="Move down" aria-label="Move down" ${i === list.length - 1 ? 'disabled' : ''}>▼</button>
@@ -152,7 +156,7 @@ function renderQueue() {
 function renderHistory() {
   const h = state.history ?? [];
   $('#history-card').classList.toggle('hidden', h.length === 0);
-  $('#history').innerHTML = h.map((e) => `<li><strong>${esc(e.singerName)}</strong> · ${esc(cleanTitle(e.title))}</li>`).join('');
+  $('#history').innerHTML = h.map((e, i) => `<li><strong>${esc(e.singerName)}</strong> · ${esc(cleanTitle(e.title))} ${Favs.star(e, i, 'data-star-h')}</li>`).join('');
 }
 
 function renderForSinger() {
@@ -236,6 +240,36 @@ function renderJoinQr() {
   $('#join-qr').src = `/api/qr?url=${encodeURIComponent(joinToken ? `${joinBase}#j=${joinToken}` : joinBase)}`;
 }
 
+function renderClaim() {
+  const claimed = Boolean(state?.claimed);
+  $('#claim-text').textContent = Claim.line(claimed);
+  $('#claim-btn').textContent = claimed ? 'Let this room go' : 'Keep this room';
+  $('#rotate-btn').classList.toggle('hidden', !claimed);
+  $('#copy-host-link').classList.toggle('hidden', !claimed);
+}
+$('#claim-btn').addEventListener('click', async () => {
+  const wasClaimed = Boolean(state?.claimed);
+  try {
+    await Claim.toggle(socket, wasClaimed);
+    toast(wasClaimed ? 'Room released. It will expire when the party is idle.' : 'Room kept. Copy your host link too, in case you switch computers.');
+  } catch (err) { fail(err); }
+});
+$('#rotate-btn').addEventListener('click', async () => {
+  try {
+    ({ joinToken } = await call(socket, 'room:rotate'));
+    renderJoinQr();
+    renderAudienceLink();
+    toast('New QR code. Anything printed from the old one no longer lets new phones in under "scan to join".');
+  } catch (err) { fail(err); }
+});
+$('#copy-host-link').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(`${location.origin}/r/${code}#host=${hostKey}`);
+    toast('Copied. Keep it somewhere safe: it is the only way back into this room from another computer.', { ms: 6000 });
+  } catch { toast('Your browser would not let me copy that.', { error: true }); }
+});
+socket.on('room:token', (t) => { joinToken = t.joinToken; renderJoinQr(); renderAudienceLink(); });
+
 fetch('/api/config')
   .then((r) => r.json())
   .then(({ baseUrl, searchEnabled }) => {
@@ -285,7 +319,31 @@ $('#fair-btn').addEventListener('click', () => call(socket, 'admin:fair').catch(
 
 // ---- queue: buttons and drag to reorder -----------------------------------------------
 
+// ---- favorites ------------------------------------------------------------------------------------------
+
+const starToggle = (video) => Favs.toggle(socket, video).catch(fail);
+function renderFavs() {
+  $('#fav-count').textContent = Favs.list.length ? `(${Favs.list.length})` : '';
+  $('#fav-list').innerHTML = Favs.rows($('#fav-filter').value, replacing ? 'Use this' : 'Add');
+  if (state) { renderNow(); renderQueue(); renderHistory(); }
+  if (lastResults.length) renderResults();
+}
+Favs.init(socket, renderFavs);
+$('#fav-filter').addEventListener('input', renderFavs);
+$('#fav-list').addEventListener('click', async (ev) => {
+  const add = ev.target.closest('[data-fav-add]');
+  const star = ev.target.closest('[data-fav-star]');
+  const row = ev.target.closest('[data-fav-preview]');
+  if (add) { if (!add.disabled) { add.disabled = true; if (!(await addVideo(Favs.list[Number(add.dataset.favAdd)]))) add.disabled = false; } }
+  else if (star) starToggle(Favs.list[Number(star.dataset.favStar)]);
+  else if (row) openPreview(Favs.list[Number(row.dataset.favPreview)], replacing ? 'Use this version' : 'Add to queue');
+});
+$('#now-star').addEventListener('click', (ev) => { if (ev.target.closest('[data-star-now]') && state?.nowPlaying) starToggle(state.nowPlaying); });
+$('#history').addEventListener('click', (ev) => { const b = ev.target.closest('[data-star-h]'); if (b) starToggle(state.history[Number(b.dataset.starH)]); });
+
 $('#queue').addEventListener('click', (ev) => {
+  const sq = ev.target.closest('[data-star-q]');
+  if (sq) return void starToggle(state.upcoming.find((e) => e.id === sq.dataset.starQ));
   const btn = ev.target.closest('[data-act]');
   const id = btn?.closest('li')?.dataset.id;
   const idx = state.upcoming.findIndex((e) => e.id === id);
@@ -376,7 +434,7 @@ function renderResults() {
       return `
         <li data-preview="${i}">
           <img class="thumb" src="${esc(v.thumbnail)}" alt="Preview" loading="lazy">
-          <div><div class="r-title clamp">${esc(v.title)}</div><div class="r-meta">${esc(meta)} · click to preview</div>${Votes.controls(v, i)}</div>
+          <div><div class="r-title clamp">${esc(v.title)}</div><div class="r-meta">${esc(meta)} · click to preview</div>${Votes.controls(v, i)} ${Favs.star(v, i)}</div>
           <button class="btn small${added ? ' added' : ''}" data-add="${i}">${added ? 'Added' : label}</button>
         </li>`;
     })
@@ -427,6 +485,8 @@ async function addVideo(video) {
 }
 
 $('#results').addEventListener('click', async (ev) => {
+  const star = ev.target.closest('[data-star]');
+  if (star) return void starToggle(lastResults[Number(star.dataset.star)]);
   const vote = ev.target.closest('[data-vote]');
   if (vote) {
     await Votes.cast(socket, lastResults, vote, voterId).catch(fail);

@@ -32,7 +32,7 @@
         <div class="now-info">
           <p class="eyebrow" id="now-eyebrow">Now singing</p>
           <h2 id="now-singer">Nobody yet</h2>
-          <p id="now-title" class="dim clamp">Add a song to get things going</p>
+          <p class="now-title-row"><span id="now-title" class="dim clamp">Add a song to get things going</span><span id="now-star"></span></p>
           <p id="now-time" class="faint small"></p>
           <p id="now-wait" class="no-screen hidden">No singer screen is connected, so nothing is playing yet. Songs wait in line. Connect a screen under Screens, or start the TV page.</p>
         </div>
@@ -73,6 +73,12 @@
           <select id="for-singer"></select>
           <input id="new-singer" class="hidden" type="text" placeholder="Their name" maxlength="24" autocomplete="off">
         </div>
+        <details id="fav-panel" class="fav-panel">
+          <summary>★ Favorites <span id="fav-count" class="faint"></span></summary>
+          <input id="fav-filter" type="search" placeholder="Filter your favorites" autocomplete="off">
+          <ul id="fav-list" class="results"></ul>
+          <p class="faint small">Only you see these. They stay with this room (keep the room to hold on to them between parties).</p>
+        </details>
         <form id="search-form" class="search">
           <input id="q" type="search" placeholder="Song or artist, or paste a YouTube link" autocomplete="off" enterkeyhint="search">
           <button class="btn" type="submit">Search</button>
@@ -154,6 +160,12 @@
         </div>
         <div class="host-qr-block">
           <button id="host-qr-toggle" class="btn ghost small" type="button">Show host phone QR</button>
+          <div class="claim-box">
+            <p id="claim-text" class="faint small"></p>
+            <button id="claim-btn" class="btn ghost small" type="button">Keep this room</button>
+            <button id="rotate-btn" class="btn ghost small hidden" type="button">New QR code</button>
+            <button id="copy-host-link" class="btn ghost small hidden" type="button">Copy my host link</button>
+          </div>
           <button id="copy-console-link" class="btn ghost small" type="button">Copy console link for another computer</button>
           <div id="host-qr-box" class="hidden">
             <img id="host-qr" class="qr" alt="QR code for host controls on a phone">

@@ -88,6 +88,7 @@ const STEPS = [
     body: `<ul>
         <li>Guests <strong>scan the QR code</strong> on the TV with their phone camera, or go to <strong>karaokefun.app</strong> and type the 4-letter code.</li>
         <li>They pick a name, search for a song, and tap <strong>Add</strong>. Search is limited to karaoke versions by default.</li>
+        <li><strong>Same room every week?</strong> Choose <em>Keep this room</em> in the host panel. Your code and QR stay yours between parties, so you can print the QR code. Copy your host link too: it's how you get back in from another computer.</li>
         <li><strong>Want it private?</strong> Turn on <em>Require the QR code to join</em> in the host settings: the 4-letter code alone won't get anyone in.</li>
         <li>A <strong>second screen for the audience</strong> (lyrics and queue, no player) can show on another TV or cast to a second Chromecast.</li>
       </ul>`,

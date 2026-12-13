@@ -84,6 +84,9 @@
     <ul>
       <li><strong>Parties, names and queues</strong> are saved on our server's disk so that a restart or update doesn't end
         a party in progress. A party is deleted after about 12 hours without activity.</li>
+      <li><strong>Kept rooms:</strong> if a host chooses "Keep this room", we keep that room's code, QR code and settings
+        and the host's favorites list (songs the host bookmarked; not the guest list, queue or history) until it has gone unused for 90 days. While nobody is hosting, the room
+        is empty and guests are asked to wait. A host can let the room go at any time.</li>
       <li><strong>Blocked guests:</strong> if a host removes and blocks a guest, we keep a one-way hash of their device ID
         (and of their network address, when it differs from the host's) for up to 3 hours so they can't rejoin.</li>
       <li><strong>Song ratings:</strong> when a host gives a karaoke video a thumbs up or down, we keep the video's ID and a one-way hash of that host's device ID, so each host has one vote per video. These ratings are not tied to a party or a name and are kept to improve search ordering.</li>

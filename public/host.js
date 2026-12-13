@@ -93,6 +93,37 @@ $('#switch-form').addEventListener('submit', async (ev) => {
 });
 $('#switch-new').addEventListener('click', () => openRoom(''));
 
+// Keeping a room: its code and QR survive between parties. Only the host key proves it's ours, so offer to copy the host link.
+function renderClaim() {
+  const claimed = Boolean(state?.claimed);
+  $('#claim-text').textContent = Claim.line(claimed);
+  $('#claim-btn').textContent = claimed ? 'Let this room go' : 'Keep this room';
+  $('#rotate-btn').classList.toggle('hidden', !claimed);
+  $('#copy-host').classList.toggle('hidden', !claimed);
+}
+$('#claim-btn').addEventListener('click', async () => {
+  try {
+    const wasClaimed = Boolean(state?.claimed);
+    await Claim.toggle(socket, wasClaimed);
+    toast(wasClaimed ? 'Room released. It will expire when the party is idle.' : 'Room kept. Copy your host link too, in case you switch computers.');
+  } catch (err) { toast(err.message, { error: true }); }
+});
+$('#rotate-btn').addEventListener('click', async () => {
+  try {
+    const { joinToken } = await call(socket, 'room:rotate');
+    await showLinks(state.code, store.get(`hostKey:${state.code}`) ?? store.get('hostKey'), joinToken);
+    toast('New QR code. Anything printed from the old one no longer lets new phones in under "scan to join".');
+  } catch (err) { toast(err.message, { error: true }); }
+});
+$('#copy-host').addEventListener('click', async () => {
+  const key = store.get(`hostKey:${state.code}`) ?? store.get('hostKey');
+  try {
+    await navigator.clipboard.writeText(`${location.origin}/r/${state.code}#host=${key}`);
+    toast('Copied. Keep it somewhere safe: it is the only way back into this room from another computer.', { ms: 6000 });
+  } catch { toast('Your browser would not let me copy that.', { error: true }); }
+});
+socket.on('room:token', ({ joinToken }) => showLinks(state.code, store.get(`hostKey:${state.code}`) ?? store.get('hostKey'), joinToken));
+
 socket.on('connect', () => {
   // A receiver that hasn't been told its party yet waits for the cast message.
   if (!RECEIVER || store.get('hostCode')) openRoom();
@@ -101,6 +132,7 @@ socket.on('disconnect', () => toast('Lost connection to the party server — rec
 socket.on('room:notice', ({ message }) => toast(message));
 socket.on('room:state', (s) => {
   state = s;
+  renderClaim();
   renderSidebar();
   syncPlayback();
   syncMusic();

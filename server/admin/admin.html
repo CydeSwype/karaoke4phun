@@ -67,7 +67,14 @@
       <div class="cards" id="live-cards"></div>
       <h2>Parties running now</h2>
       <div class="scroll"><table id="live-rooms"></table></div>
+      <h2>What is being blocked today</h2>
+      <div class="scroll"><table id="live-kinds"></table></div>
+      <h2>Noisiest blocked or failing visitors <span class="faint">(since the last restart)</span></h2>
+      <div class="scroll"><table id="live-offenders"></table></div>
+      <h2>Blocked per hour (last 24 hours)</h2>
+      <div class="scroll"><table id="live-hourly"></table></div>
       <p class="note" id="live-note"></p>
+      <p class="note" id="live-server"></p>
     </section>
 
     <section id="tab-history" class="panel" hidden>
@@ -78,6 +85,8 @@
       <div class="scroll"><table id="recent"></table></div>
       <h2>Parties per network address</h2>
       <div id="addresses"></div>
+      <h2>Blocked and failed, by reason</h2>
+      <div class="scroll"><table id="hist-kinds"></table></div>
       <h2>By day</h2>
       <div class="scroll"><table id="daily"></table></div>
       <p class="note">Days are in your browser's timezone. "Active" parties had at least one phone join; the rest are usually a TV someone opened and left. Addresses and hosts are shown as short one-way hashes.</p>

@@ -37,6 +37,12 @@
     <p id="other-party" class="hint hidden"><a href="/">Joining a different party? Enter its code</a></p>
   </section>
 
+  <section id="waiting" class="name-screen hidden">
+    <h1 class="logo">karaoke<b>fun</b></h1>
+    <p><strong>This party hasn't started yet.</strong></p>
+    <p class="hint">Hang tight. This page opens by itself as soon as the host starts it.</p>
+  </section>
+
   <section id="kicked" class="name-screen hidden">
     <h1 class="logo">karaoke<b>fun</b></h1>
     <p>You've been removed from this party.</p>
@@ -84,6 +90,12 @@
         <span>Adding for</span>
         <select id="for-singer"></select>
       </label>
+      <details id="fav-panel" class="fav-panel hidden">
+        <summary>★ Favorites <span id="fav-count" class="faint"></span></summary>
+        <input id="fav-filter" type="search" placeholder="Filter your favorites" autocomplete="off">
+        <ul id="fav-list" class="results"></ul>
+        <p class="faint small-note">Only you see these. They stay with this room.</p>
+      </details>
       <form id="search-form" class="search">
         <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Song or artist">
         <button class="btn">Search</button>

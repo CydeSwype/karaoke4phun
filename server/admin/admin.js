@@ -35,6 +35,7 @@ socket.on('live', (d) => {
     card(fmt(t.phonesNow), 'Phones connected') +
     card(fmt(t.tvsOnline), 'TVs online') +
     card(fmt(t.audienceNow), 'Audience screens') +
+    card(fmt(t.claimed), 'Kept rooms', `<div class="d">${fmt(t.resting)} resting between parties</div>`) +
     card(fmt(td.parties), 'Parties started today') +
     card(fmt(td.joiners), 'People joined today') +
     card(fmt(td.songsPlayed), 'Songs played today') +
@@ -45,7 +46,7 @@ socket.on('live', (d) => {
   $('#live-rooms').innerHTML = d.rooms.length
     ? `<tr><th>Code</th><th>State</th><th>Started</th><th class="num">Running</th><th class="num">Phones now</th><th class="num">Peak</th><th class="num">Joined</th><th class="num">Queued</th><th class="num">Played</th><th>Address</th></tr>` +
       d.rooms.map((r) => `<tr>
-        <td><strong>${esc(r.code)}</strong></td>
+        <td><strong>${esc(r.code)}</strong>${r.claimed ? ' <span class="pill">kept</span>' : ''}</td>
         <td>${state(r)}</td>
         <td>${clock(r.startedAt)}</td>
         <td class="num">${mins(r.minutes)}</td>
@@ -56,6 +57,10 @@ socket.on('live', (d) => {
         <td class="num">${r.songsPlayed}</td>
         <td class="faint">${esc(r.address)}</td></tr>`).join('')
     : '<tr><td class="empty">No parties running right now.</td></tr>';
+  $('#live-kinds').innerHTML = kindsTable(td.byKind);
+  $('#live-offenders').innerHTML = offendersTable(d.blocks.offenders);
+  $('#live-hourly').innerHTML = hourlyTable(d.blocks.hourly);
+  $('#live-server').textContent = `Server up ${mins(d.server.uptimeMin)}, ${d.server.rssMB} MB memory, Node ${d.server.node}, trust proxy: ${d.server.trustProxy}.`;
   $('#live-note').textContent = `${fmt(t.socketsOpen)} connections open. Updated ${new Date(d.now).toLocaleTimeString()}.`;
 });
 
@@ -129,9 +134,40 @@ function renderHistory(h) {
     ? `<div class="scroll"><table><tr><th>Address (hashed)</th><th class="num">Parties started</th></tr>${h.topAddresses.map((a) => `<tr><td>${esc(a.address)}</td><td class="num">${a.parties}${a.parties >= 8 ? ' <span class="pill warn">worth a look</span>' : ''}</td></tr>`).join('')}</table></div>`
     : '<div class="empty">Nothing yet.</div>';
 
+  $('#hist-kinds').innerHTML = kindsTable(h.days.reduce((all, r) => { for (const [k, v] of Object.entries(r.byKind)) all[k] = (all[k] ?? 0) + v; return all; }, {}));
+
   $('#daily').innerHTML =
     `<tr><th>Day</th><th class="num">Parties</th><th class="num">Active</th><th class="num">Joined</th><th class="num">Peak phones</th><th class="num">Avg length</th><th class="num">Songs</th><th class="num">New TVs</th><th class="num">Searches</th><th class="num">Blocked</th></tr>` +
     [...h.days].reverse().map((d) => `<tr><td>${esc(d.day)}</td><td class="num">${d.parties}</td><td class="num">${d.activeParties}</td><td class="num">${d.joiners}</td><td class="num">${d.peakRemotes}</td><td class="num">${d.avgMinutes ? mins(d.avgMinutes) : '–'}</td><td class="num">${d.songsPlayed}</td><td class="num">${d.newHosts}</td><td class="num">${d.searches}</td><td class="num">${d.rateLimited + d.partiesBlocked}</td></tr>`).join('');
+}
+
+const KIND_HELP = {
+  'blocked:search': 'search rate limit (30 a minute per address)',
+  'blocked:qr': 'QR image rate limit (60 a minute per address)',
+  'blocked:join-after-fails': 'join refused: this address already failed 20 times in 10 minutes',
+  'blocked:join-rate': 'join refused: too many join attempts from this address',
+  'blocked:new-party': 'new TV refused: too many new parties from this address, or the server is full',
+  'failed:join': 'a join that failed (wrong code, missing QR token, banned, bad host key)',
+};
+
+function kindsTable(byKind = {}) {
+  const rows = Object.entries(byKind).sort((a, b) => b[1] - a[1]);
+  if (!rows.length) return '<tr><td class="empty">Nothing blocked or failed in this period. (Reasons are recorded from this version on.)</td></tr>';
+  return '<tr><th>Reason</th><th class="num">Count</th><th>Meaning</th></tr>' +
+    rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${fmt(v)}</td><td class="faint">${esc(KIND_HELP[k] ?? '')}</td></tr>`).join('');
+}
+
+function offendersTable(list = []) {
+  if (!list.length) return '<tr><td class="empty">None since the last restart.</td></tr>';
+  return '<tr><th>Reason</th><th>Address (hashed)</th><th class="num">Times</th><th>First</th><th>Last</th><th>Last request</th></tr>' +
+    list.map((o) => `<tr><td>${esc(o.kind)}</td><td>${esc(o.address)}</td><td class="num">${fmt(o.count)}</td><td>${clock(o.first)}</td><td>${clock(o.last)}</td><td class="faint">${esc(o.detail)}</td></tr>`).join('');
+}
+
+function hourlyTable(list = []) {
+  const rows = list.filter((r) => r.total || Object.keys(r.kinds).length);
+  if (!rows.length) return '<tr><td class="empty">Nothing in the last 24 hours.</td></tr>';
+  return '<tr><th>Hour (UTC)</th><th class="num">Blocked</th><th>By reason</th></tr>' +
+    rows.reverse().map((r) => `<tr><td>${esc(r.hour.replace('T', ' '))}:00</td><td class="num">${fmt(r.total)}</td><td class="faint">${esc(Object.entries(r.kinds).map(([k, v]) => `${k} ${v}`).join(', '))}</td></tr>`).join('');
 }
 
 /** A small bar chart as inline SVG. */

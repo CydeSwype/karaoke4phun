@@ -1,6 +1,6 @@
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import path from 'node:path';
-import { Room } from './room.js';
+import { Room, CLAIM_LAPSE_MS } from './room.js';
 
 // Saves the parties to disk so a restart (a deploy, a crash) doesn't end them: the TV gets its code back,
 // phones reconnect, and the queue is still there. Parties are deleted from the file once they have been idle
@@ -23,7 +23,7 @@ export class RoomStore {
       const raw = JSON.parse(await readFile(this.file, 'utf8'));
       const cutoff = this.now() - this.idleMs;
       return (raw.rooms ?? [])
-        .filter((r) => (r.lastActivity ?? 0) >= cutoff)
+        .filter((r) => (r.lastActivity ?? 0) >= (r.claimedAt ? this.now() - CLAIM_LAPSE_MS : cutoff))
         .map((r) => {
           try {
             return Room.fromJSON(r);

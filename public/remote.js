@@ -39,6 +39,7 @@ async function join(name) {
   try {
     const res = await call(socket, 'remote:join', { code, clientId, name, hostKey, joinToken });
     store.set('name', res.name);
+    $('#waiting').classList.add('hidden');
     joined = true;
     isAdmin = res.isAdmin;
     if (hostKey && !isAdmin) toast('That host link is out of date. Scan the host QR code on the TV again (press H).', { error: true, ms: 6000 });
@@ -52,11 +53,23 @@ async function join(name) {
       $('#console-banner').classList.remove('hidden');
     }
     if (isAdmin) CastSender.init({ party: () => ({ code, hostKey }) });
+    if (isAdmin) {
+      $('#fav-panel').classList.remove('hidden');
+      Favs.load(socket);
+    }
     $('#name-screen').classList.add('hidden');
     $('#app').classList.remove('hidden');
     if (state) render();
     Install.offer();
   } catch (err) {
+    if (err.notStarted) {
+      // A kept room whose host hasn't started tonight's party: wait here and try again until they do.
+      $('#name-screen').classList.add('hidden');
+      $('#app').classList.add('hidden');
+      $('#waiting').classList.remove('hidden');
+      setTimeout(() => socket.connected && join(name), 5000);
+      return;
+    }
     // Already in the party: the TV may just not have reconnected after a server restart, so retry quietly.
     if (joined) setTimeout(() => socket.connected && join(name), 3000);
     else {
@@ -246,7 +259,7 @@ function renderResults() {
       return `
         <li data-preview="${i}">
           <img class="thumb" src="${esc(v.thumbnail)}" alt="Preview" loading="lazy">
-          <div><div class="r-title clamp">${esc(v.title)}</div><div class="r-meta">${esc(meta)} · <span class="dim">tap to preview</span></div>${isAdmin ? Votes.controls(v, i) : ''}</div>
+          <div><div class="r-title clamp">${esc(v.title)}</div><div class="r-meta">${esc(meta)} · <span class="dim">tap to preview</span></div>${isAdmin ? Votes.controls(v, i) + ' ' + Favs.star(v, i) : ''}</div>
           <button class="btn small add${added ? ' added' : ''}" data-add="${i}">${added ? 'Added' : label}</button>
         </li>`;
     })
@@ -340,7 +353,28 @@ async function addVideo(video) {
   }
 }
 
+// ---- favorites (host only) -------------------------------------------------------------------------------
+
+function renderFavs() {
+  $('#fav-count').textContent = Favs.list.length ? `(${Favs.list.length})` : '';
+  $('#fav-list').innerHTML = Favs.rows($('#fav-filter').value, replacing ? 'Use this' : 'Add');
+  if (lastResults.length) renderResults();
+}
+Favs.init(socket, renderFavs);
+$('#fav-filter').addEventListener('input', renderFavs);
+const starToggle = (video) => Favs.toggle(socket, video).catch((e) => toast(e.message, { error: true }));
+$('#fav-list').addEventListener('click', async (ev) => {
+  const add = ev.target.closest('[data-fav-add]');
+  const star = ev.target.closest('[data-fav-star]');
+  const row = ev.target.closest('[data-fav-preview]');
+  if (add) { if (!add.disabled) { add.disabled = true; if (!(await addVideo(Favs.list[Number(add.dataset.favAdd)]))) add.disabled = false; } }
+  else if (star) starToggle(Favs.list[Number(star.dataset.favStar)]);
+  else if (row) openPreview(Favs.list[Number(row.dataset.favPreview)], replacing ? 'Use this version' : 'Add to queue');
+});
+
 $('#results').addEventListener('click', async (ev) => {
+  const star = ev.target.closest('[data-star]');
+  if (star) return void starToggle(lastResults[Number(star.dataset.star)]);
   const vote = ev.target.closest('[data-vote]');
   if (vote) {
     await Votes.cast(socket, lastResults, vote).catch((e) => toast(e.message, { error: true }));
