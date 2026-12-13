@@ -170,3 +170,7 @@ select {
 .fav-panel .results { max-height: 300px; overflow: auto; }
 .fav-actions { display: inline-flex; align-items: center; gap: 2px; }
 .small-note { font-size: 12px; }
+
+/* ---- song length limit and recap ---- */
+.too-long { color: var(--accent-2); font-weight: 600; }
+.recap-btn { display: flex; margin: 16px auto 0; }

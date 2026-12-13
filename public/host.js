@@ -136,7 +136,21 @@ socket.on('room:state', (s) => {
   renderSidebar();
   syncPlayback();
   syncMusic();
+  Scores.check(s.history, showScore);
 });
+
+/** The joke score for the song that just ended, shown over the "Next up" card for a few seconds. */
+let scoreTimer = null;
+function showScore(entry) {
+  if (!started) return;
+  $('#sp-score').textContent = entry.score;
+  $('#sp-who').textContent = entry.singerName;
+  $('#sp-line').textContent = entry.line ?? '';
+  const pop = $('#score-pop');
+  pop.classList.remove('hidden');
+  clearTimeout(scoreTimer);
+  scoreTimer = setTimeout(() => pop.classList.add('hidden'), 7000);
+}
 socket.on('player:command', ({ action }) => {
   if (!playerReady || casting || !state?.nowPlaying) return;
   if (action === 'pause') player.pauseVideo();

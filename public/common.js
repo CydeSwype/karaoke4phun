@@ -155,3 +155,63 @@ const Favs = {
     }).join('');
   },
 };
+
+/** A rough wait for people, not a timer: "about 12 min". The server's estimate is only ever approximate. */
+function fmtWait(sec) {
+  if (!Number.isFinite(sec)) return '';
+  if (sec < 60) return 'any minute now';
+  const min = Math.round(sec / 60);
+  if (min < 60) return `about ${min} min`;
+  return `about ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
+}
+
+/**
+ * Wait-time estimates on the queue. The server sends each song's wait with the room state; between updates the
+ * page counts them down itself, so "about 12 min" doesn't sit still for a whole song.
+ */
+const Waits = {
+  at: 0,
+  byId: new Map(),
+  set(upcoming) {
+    this.at = Date.now();
+    this.byId = new Map((upcoming ?? []).filter((e) => Number.isFinite(e.waitSec)).map((e) => [e.id, e.waitSec]));
+  },
+  /** Seconds until this entry starts, or null when there's no estimate (for example, no TV screen yet). */
+  get(id, playing = true) {
+    const sec = this.byId.get(id);
+    if (sec === undefined) return null;
+    return Math.max(0, sec - (playing ? (Date.now() - this.at) / 1000 : 0));
+  },
+  /** A small "· ~12 min" label for a queue row; `[data-eta]` labels are refreshed by `tick()`. */
+  label(id) {
+    return `<span class="eta" data-eta="${esc(id)}"></span>`;
+  },
+  tick(root = document, playing = true) {
+    for (const el of $$('[data-eta]', root)) {
+      const sec = this.get(el.dataset.eta, playing);
+      el.textContent = sec === null ? '' : ` · ${sec < 60 ? 'any minute' : `~${Math.round(sec / 60)} min`}`;
+    }
+  },
+};
+
+/** The host's song length limit: "Over the 6 min limit" for a too-long result, or ''. */
+function overLimit(video, display) {
+  const limit = Number(display?.maxSongMin) || 0;
+  return limit && Number.isFinite(video?.duration) && video.duration > limit * 60 ? `Over the ${limit} min limit` : '';
+}
+
+/**
+ * Notices a song that just finished with a joke score, once per song. Calls `show(entry)` for it.
+ * Songs that ended a while ago (seen on reload or reconnect) are skipped.
+ */
+const Scores = {
+  seen: null,
+  check(history, show) {
+    const last = history?.[0];
+    if (!last || last.id === this.seen) return;
+    const first = this.seen === null;
+    this.seen = last.id;
+    if (first || !Number.isFinite(last.score) || Date.now() - last.endedAt > 60_000) return;
+    show(last);
+  },
+};

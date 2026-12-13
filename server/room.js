@@ -16,6 +16,32 @@ export const isJoinToken = (t) => /^[a-f0-9]{10}$/.test(String(t ?? ''));
 export const MAX_FAVORITES = 200;
 export const CLAIM_LAPSE_MS = 90 * 24 * 60 * 60 * 1000; // a claimed room nobody has used for this long is let go
 export const BAN_MS = 3 * 60 * 60 * 1000; // bans end on their own: phones share addresses, and people calm down
+export const HISTORY_MAX = 200; // songs kept for the night recap
+// Wait-time estimates: a song with no known length counts as this long, and each change of singer
+// (the "Next up" card, loading, passing the mic) adds a little.
+export const AVG_SONG_SEC = 240;
+export const CHANGEOVER_SEC = 15;
+export const SONG_LIMITS_MIN = [0, 5, 6, 7, 8, 10]; // host's song length limit choices; 0 is no limit
+// A song only gets a joke score once it has been sung for a bit (not when it is skipped straight away).
+export const SCORE_MIN_PLAYED_SEC = 30;
+
+const SCORE_LINES = [
+  [100, ['Perfect score! The neighbors are applauding.', 'Flawless. Call the record label.', 'A perfect 100. Nobody check the math.']],
+  [95, ['Encore! Encore!', 'Stadium tour material.', 'The mic is still smoking.']],
+  [90, ['Crowd favorite!', 'That one had feelings.', 'Goosebumps, certified.']],
+  [80, ['Solid performance!', 'The vibes were immaculate.', 'Strong stage presence.']],
+  [0, ['Points for bravery!', 'Pure heart. Pure chaos.', 'The confidence carried it.']],
+];
+
+/** A random, just-for-fun score, mostly high so nobody feels bad: 60 to 100, around 87 on average. */
+export function jokeScore(random = Math.random) {
+  const score = 100 - Math.floor(random() ** 2 * 41);
+  const lines = SCORE_LINES.find(([min]) => score >= min)[1];
+  return { score, line: lines[Math.floor(random() * lines.length)] };
+}
+
+/** "9:12" for a length in seconds. */
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 
 /**
  * One karaoke party. By default songs play in a fair rotation: every singer gets one
@@ -31,12 +57,14 @@ export class Room {
     this.pending = []; // in 'fair' mode: the order songs were added; in 'custom' mode: play order
     this.mode = 'fair';
     // TV options, who may pause/skip ('host' | 'singer'), and whether joining needs the QR code (scanToJoin); set by the host
-    this.display = { sidebar: true, music: true, control: 'singer', scanToJoin: false };
+    // maxSongMin: longest song guests may add, in minutes (0 = no limit); scores: show a joke score after each song
+    this.display = { sidebar: true, music: true, control: 'singer', scanToJoin: false, maxSongMin: 0, scores: true };
     this.joinToken = randomBytes(5).toString('hex'); // carried by the QR code; needed to join when scanToJoin is on
     this.bans = []; // { id, clientId, ipHash, name, until }
     this.tvIpHash = null;
     this.screenOnline = false; // a singer screen (TV page, Cast receiver or TV window) is up; not saved
     this.nowPlaying = null;
+    this.playback = null; // the TV's last report on the current song: { entryId, videoId, playing, time, at }; not saved
     this.history = [];
     this.clock = 0; // increases every time someone takes a turn or joins the rotation
     this.joiners = 0; // people who joined during the current song, to keep their join order
@@ -69,7 +97,7 @@ export class Room {
     this.clock = 0;
     this.joiners = 0;
     this.bans = [];
-    this.playback = undefined;
+    this.playback = null;
     this.resting = true; // deliberately not touch(): resting must not look like activity
   }
 
@@ -154,7 +182,7 @@ export class Room {
       bans: this.bans,
       tvIpHash: this.tvIpHash,
       nowPlaying: this.nowPlaying,
-      history: this.history.slice(0, 50),
+      history: this.history.slice(0, HISTORY_MAX),
       clock: this.clock,
       joiners: this.joiners,
       lastActivity: this.lastActivity,
@@ -185,10 +213,11 @@ export class Room {
     return room;
   }
 
-  addSong(singerId, video) {
+  addSong(singerId, video, { isHost = false } = {}) {
     const singer = this.singers.get(singerId);
     if (!singer) throw new Error('Join the party before adding songs');
     const fields = this.#videoFields(video);
+    if (!isHost) this.checkLength(fields);
 
     // Someone not in the rotation joins it at the back of the current round: after everyone
     // still waiting, but before the current singer comes round again.
@@ -238,9 +267,50 @@ export class Room {
     const entry = this.pending.find((e) => e.id === entryId);
     if (!entry) throw new Error('That song is no longer in the queue');
     if (!isHost && entry.singerId !== singerId) throw new Error('You can only change your own songs');
-    Object.assign(entry, this.#videoFields(video));
+    const fields = this.#videoFields(video);
+    if (!isHost) this.checkLength(fields);
+    Object.assign(entry, fields);
     this.touch();
     return entry;
+  }
+
+  /**
+   * Refuses a song longer than the host's limit. The host can still add long songs. Songs with no known length
+   * (pasted links) are let through.
+   */
+  checkLength(video) {
+    const limit = Number(this.display.maxSongMin) || 0;
+    if (!limit || !Number.isFinite(video.duration) || video.duration <= limit * 60) return;
+    throw new Error(`That song is ${mmss(video.duration)} long. The host set a limit of ${limit} minutes per song.`);
+  }
+
+  /** How far the current song has got, in seconds, from the TV's last report. Null if the TV hasn't said. */
+  playedSec(now = Date.now()) {
+    const p = this.playback;
+    if (!this.nowPlaying || !p || p.entryId !== this.nowPlaying.id) return null;
+    return Math.max(0, p.time + (p.playing ? (now - p.at) / 1000 : 0));
+  }
+
+  /**
+   * Roughly how long until each upcoming song starts, in seconds, by entry id: what's left of the current song,
+   * plus the songs ahead of it, plus a short changeover each time. Empty when no singer screen is up (nothing plays).
+   */
+  waitTimes(now = Date.now()) {
+    const waits = new Map();
+    if (this.screenOnline === false) return waits;
+    const length = (e) => (Number.isFinite(e.duration) && e.duration > 0 ? e.duration : AVG_SONG_SEC);
+    let t = 0;
+    if (this.nowPlaying) {
+      const played = this.playedSec(now);
+      // Before the TV reports anything, the "Next up" card is still showing.
+      t = played === null ? length(this.nowPlaying) + CHANGEOVER_SEC : Math.max(0, length(this.nowPlaying) - played);
+    }
+    for (const e of this.upcoming()) {
+      t += CHANGEOVER_SEC;
+      waits.set(e.id, Math.round(t));
+      t += length(e);
+    }
+    return waits;
   }
 
   #videoFields(video) {
@@ -288,12 +358,20 @@ export class Room {
   }
 
   /** Move the next song into "now playing". Returns it, or null when the queue is empty. */
-  advance() {
-    if (this.nowPlaying) this.history.unshift({ ...this.nowPlaying, endedAt: Date.now() });
-    this.history.length = Math.min(this.history.length, 50);
+  advance({ random = Math.random } = {}) {
+    const now = Date.now();
+    if (this.nowPlaying) {
+      const played = this.playedSec(now);
+      const done = { ...this.nowPlaying, endedAt: now, singerName: this.singers.get(this.nowPlaying.singerId)?.name ?? 'Someone' };
+      if (played !== null) done.playedSec = Math.round(Math.min(played, done.duration ?? Infinity));
+      if (this.display.scores !== false && played !== null && played >= SCORE_MIN_PLAYED_SEC) Object.assign(done, jokeScore(random));
+      this.history.unshift(done);
+    }
+    this.history.length = Math.min(this.history.length, HISTORY_MAX);
+    this.playback = null; // the report was about the song that just ended
 
     const [next] = this.upcoming();
-    this.nowPlaying = next ?? null;
+    this.nowPlaying = next ? { ...next, startedAt: now } : null;
     if (next) {
       this.pending = this.pending.filter((e) => e.id !== next.id);
       const singer = this.singers.get(next.singerId);
@@ -311,13 +389,56 @@ export class Room {
     return this.nowPlaying;
   }
 
-  snapshot() {
-    const name = (id) => this.singers.get(id)?.name ?? 'Someone';
-    const withName = (e) => e && { ...e, singerName: name(e.singerId) };
+  /** Tonight so far: every song sung, oldest first, with totals per singer. For the night recap. */
+  recap() {
+    const songs = [...this.history].reverse().map((e) => ({
+      singerName: this.singers.get(e.singerId)?.name ?? e.singerName ?? 'Someone',
+      title: e.title,
+      channel: e.channel,
+      videoId: e.videoId,
+      startedAt: e.startedAt ?? null,
+      endedAt: e.endedAt,
+      playedSec: e.playedSec ?? null,
+      score: e.score ?? null,
+      line: e.line ?? null,
+    }));
+    const by = new Map();
+    for (const s of songs) {
+      const p = by.get(s.singerName) ?? { name: s.singerName, songs: 0, seconds: 0, scores: [] };
+      p.songs += 1;
+      p.seconds += s.playedSec ?? 0;
+      if (s.score !== null) p.scores.push(s.score);
+      by.set(s.singerName, p);
+    }
+    const singers = [...by.values()]
+      .map(({ scores, ...p }) => ({ ...p, bestScore: scores.length ? Math.max(...scores) : null }))
+      .sort((a, b) => b.songs - a.songs || b.seconds - a.seconds || a.name.localeCompare(b.name));
+    const scored = songs.filter((s) => s.score !== null);
+    const best = (list, key) => list.reduce((top, s) => (top === null || s[key] > top[key] ? s : top), null);
+    return {
+      code: this.code,
+      songs,
+      singers,
+      totals: {
+        songs: songs.length,
+        singers: singers.length,
+        seconds: songs.reduce((n, s) => n + (s.playedSec ?? 0), 0),
+        firstAt: songs[0]?.startedAt ?? songs[0]?.endedAt ?? null,
+        lastAt: songs.at(-1)?.endedAt ?? null,
+      },
+      topScore: best(scored, 'score'),
+      longest: best(songs.filter((s) => s.playedSec), 'playedSec'),
+    };
+  }
+
+  snapshot(now = Date.now()) {
+    const name = (id, fallback) => this.singers.get(id)?.name ?? fallback ?? 'Someone';
+    const withName = (e) => e && { ...e, singerName: name(e.singerId, e.singerName) };
+    const waits = this.waitTimes(now);
     return {
       code: this.code,
       nowPlaying: withName(this.nowPlaying),
-      upcoming: this.upcoming().map(withName),
+      upcoming: this.upcoming().map((e) => ({ ...withName(e), waitSec: waits.get(e.id) ?? null })),
       history: this.history.slice(0, 10).map(withName),
       screenOnline: this.screenOnline,
       claimed: Boolean(this.claimedAt),

@@ -78,7 +78,11 @@ The **H** key on the main TV shows the host QR code and the audience screen's ad
 - Preview a video on their own phone before adding it, to check it's the right version.
 - Queue as many songs as they like. **Fair rotation** still gives everyone one song per round, and people who join
   mid-round go to the back of that round.
-- See the queue, their place in it, and a heads-up when they're next.
+- See the queue, their place in it, roughly how long until they sing ("in about 12 min"), and a heads-up when they're next.
+  The estimate adds up what's left of the current song and the songs ahead, plus a short changeover per singer; songs
+  with no known length (pasted links) count as 4 minutes.
+- Open **Tonight's recap** (Queue tab): who sang what, songs per singer as a bar chart, top joke score, and a
+  **Copy recap** button for the group chat.
 - Swap their own queued song for a better version, or remove it.
 - Pause, resume, restart or skip the song they're singing. (Other people's songs are the host's to control.)
 
@@ -91,6 +95,10 @@ The **H** key on the main TV shows the host QR code and the audience screen's ad
 - Turn the between-song music on or off.
 - Choose who can pause, restart and skip: **the singer** (default) or **only the host**. Other guests never can.
 - Rename a guest (for an offensive name) or remove them. Removal can also block that device for 3 hours (and its network too, unless it shares the host's network, since most guests do). Blocked guests can be let back in.
+- Set a **song length limit** (5 to 10 minutes). Guests can't add or swap in longer songs; the host still can. Songs with
+  no known length (pasted links) get through.
+- Turn the **joke score** on or off. When on, the TV shows a random, just-for-fun score (60 to 100) and a line after
+  each song that was sung for at least 30 seconds, and the singer's phone shows theirs.
 - Turn on **Require the QR code to join**: typing the party code isn't enough, guests must scan the TV's QR code (which carries a secret token).
 - Get the audience screen's link.
 

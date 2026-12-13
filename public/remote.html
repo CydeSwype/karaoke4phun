@@ -116,6 +116,7 @@
       <div id="order-banner" class="banner hidden"></div>
       <ol id="queue" class="queue"></ol>
       <p id="queue-empty" class="hint faint">Nothing queued. Be the first!</p>
+      <button id="recap-btn" class="btn ghost small recap-btn hidden" type="button">📊 Tonight's recap</button>
     </div>
 
     <div id="tab-host" class="panel hidden">
@@ -149,6 +150,27 @@
           <p class="faint">Typing the party code isn't enough. Guests must scan the TV.</p>
         </div>
         <label class="switch"><input type="checkbox" id="tv-scan"><span></span></label>
+      </div>
+      <div class="setting">
+        <div>
+          <strong>Song length limit</strong>
+          <p class="faint">Guests can't add longer songs. You still can.</p>
+        </div>
+        <select id="tv-maxlen">
+          <option value="0">No limit</option>
+          <option value="5">5 min</option>
+          <option value="6">6 min</option>
+          <option value="7">7 min</option>
+          <option value="8">8 min</option>
+          <option value="10">10 min</option>
+        </select>
+      </div>
+      <div class="setting">
+        <div>
+          <strong>Joke score after each song</strong>
+          <p class="faint">A random, just-for-fun score on the TV.</p>
+        </div>
+        <label class="switch"><input type="checkbox" id="tv-scores"><span></span></label>
       </div>
       <div class="setting">
         <div>
@@ -197,6 +219,7 @@
   <script src="/install.js"></script>
   <script src="/cast-sender.js"></script>
   <script src="/shortcuts.js"></script>
+  <script src="/recap.js"></script>
   <script src="/remote.js"></script>
 </body>
 </html>
