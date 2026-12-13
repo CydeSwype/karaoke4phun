@@ -2,7 +2,8 @@
 // since the main TV has the sound) with a ticker of who's singing now and the next three up.
 
 const code = location.pathname.split('/').filter(Boolean).pop()?.toUpperCase() ?? '';
-const MAX_DRIFT_SECONDS = 1.2;
+const SEEK_DRIFT_SECONDS = 2.5; // further than this off: jump
+const CATCH_UP_DRIFT_SECONDS = 0.5; // a little behind: play slightly faster until caught up
 const MARQUEE_PX_PER_SECOND = 90;
 
 const socket = io();
@@ -98,10 +99,22 @@ function sync() {
     player.loadVideoById({ videoId: playback.videoId, startSeconds: target });
     return;
   }
-  if (Math.abs(player.getCurrentTime() - target) > MAX_DRIFT_SECONDS) player.seekTo(target, true);
   const isPlaying = player.getPlayerState() === YT.PlayerState.PLAYING;
+  const drift = target - player.getCurrentTime(); // positive: this screen is behind the main TV
+  if (wantPlaying && isPlaying && drift > CATCH_UP_DRIFT_SECONDS && drift <= SEEK_DRIFT_SECONDS) setRate(1.25);
+  else {
+    setRate(1);
+    if (Math.abs(drift) > (wantPlaying ? SEEK_DRIFT_SECONDS : 0.5) || (drift < -0.8 && wantPlaying)) player.seekTo(target, true);
+  }
   if (wantPlaying && !isPlaying) player.playVideo();
   if (!wantPlaying && isPlaying) player.pauseVideo();
+}
+
+let rate = 1;
+function setRate(r) {
+  if (r === rate) return;
+  rate = r;
+  try { player.setPlaybackRate(r); } catch { /* some videos only allow normal speed */ }
 }
 
 function renderTicker() {
@@ -149,8 +162,9 @@ const yt = document.createElement('script');
 yt.src = 'https://www.youtube.com/iframe_api';
 document.head.append(yt);
 
-// Re-check sync now and then, in case a status report was missed.
-setInterval(sync, 3000);
+// Re-check sync every second. This is all local to this screen (the main TV still reports every 2 seconds),
+// so it keeps the audience screen close without adding any load to the singer screen.
+setInterval(sync, 1000);
 
 // ---- sound toggle (shown when the mouse moves) --------------------------------------------
 

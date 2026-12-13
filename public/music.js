@@ -28,7 +28,7 @@ const MUSIC = (() => {
   const chance = (p) => Math.random() < p;
 
   /** Builds the synth graph on `ctx` and returns controls. `dest` is where the music goes. */
-  function createEngine(ctx, dest = ctx.destination) {
+  function createEngine(ctx, dest = ctx.destination, { light = false } = {}) {
     const beat = 60 / BPM;
     const stepLen = beat / 4; // 16th notes
     const transpose = pick([-3, -2, 0, 0, 2, 3]);
@@ -37,8 +37,9 @@ const MUSIC = (() => {
     const master = ctx.createGain();
     master.gain.value = 0;
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -20;
-    comp.ratio.value = 3;
+    comp.threshold.value = -26; // catches the sum of kick + chord + bass before it can clip
+    comp.ratio.value = 4;
+    comp.knee.value = 20;
     comp.attack.value = 0.02;
     comp.release.value = 0.25;
     const tone = ctx.createBiquadFilter();
@@ -49,9 +50,9 @@ const MUSIC = (() => {
 
     // Shared reverb (generated decaying-noise impulse) and a dotted-eighth echo for the melody.
     const reverb = ctx.createConvolver();
-    reverb.buffer = makeImpulse(ctx, 2.6);
+    reverb.buffer = makeImpulse(ctx, light ? 1.1 : 2.6); // the long tail is the most expensive thing here
     const reverbSend = ctx.createGain();
-    reverbSend.gain.value = 0.3;
+    reverbSend.gain.value = light ? 0.22 : 0.3;
     reverbSend.connect(reverb).connect(bus);
 
     const echo = ctx.createDelay(1);
@@ -182,7 +183,8 @@ const MUSIC = (() => {
       // Chords: a full strum on the one, and a softer re-hit later in the bar.
       if (s === 0 || (s === 10 && chance(0.65))) {
         const full = s === 0;
-        chord.notes.forEach((n, i) => keys(swung + i * 0.014 + Math.random() * 0.01, n + transpose, (full ? 0.85 : 0.5) * (0.85 + Math.random() * 0.15), full ? 3.2 : 1.6));
+        // On a light device play three of the five chord notes: fewer voices, same harmony.
+        chord.notes.forEach((n, i) => (light && i % 2 === 1) || keys(swung + i * 0.014 + Math.random() * 0.01, n + transpose, (full ? 0.85 : 0.5) * (0.85 + Math.random() * 0.15), full ? 3.2 : 1.6));
       }
 
       // Bass
@@ -256,22 +258,27 @@ const MUSIC = (() => {
 
   // ---- live player: fades in and out, and only runs its scheduler while audible ----------------
 
-  const LEVEL = 0.8;
+  const LEVEL = 0.55; // headroom: at 0.8 the loudest hits could clip, which sounds crunchy on a small TV speaker
   let ctx = null;
   let engine = null;
   let timer = null;
   let stopTimer = null;
+  let ahead = 0.5; // how far ahead notes are scheduled (seconds)
+  let every = 120; // how often the scheduler wakes (ms)
 
   return {
     createEngine,
 
     /** Call from a click handler: browsers only allow audio after a user gesture. */
-    unlock() {
+    unlock({ light = false } = {}) {
       if (ctx) return;
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
-      ctx = new AC();
-      engine = createEngine(ctx);
+      // A Chromecast has a weak processor: ask for big audio buffers (fewer dropouts) and a lighter engine.
+      ctx = light ? new AC({ latencyHint: 'playback' }) : new AC();
+      engine = createEngine(ctx, ctx.destination, { light });
+      ahead = light ? 1.2 : 0.5;
+      every = light ? 250 : 120;
     },
 
     play() {
@@ -280,8 +287,8 @@ const MUSIC = (() => {
       ctx.resume();
       if (!timer) {
         engine.restart();
-        engine.scheduleUntil(ctx.currentTime + 0.5);
-        timer = setInterval(() => engine.scheduleUntil(ctx.currentTime + 0.5), 120);
+        engine.scheduleUntil(ctx.currentTime + ahead);
+        timer = setInterval(() => engine.scheduleUntil(ctx.currentTime + ahead), every);
       }
       engine.fadeTo(LEVEL, 2.2);
     },
