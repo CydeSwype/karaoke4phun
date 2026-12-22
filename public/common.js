@@ -40,7 +40,9 @@ function call(socket, event, payload = {}) {
   return new Promise((resolve, reject) => {
     socket.timeout(8000).emit(event, payload, (err, res) => {
       if (err) return reject(new Error('The party server is not responding'));
-      if (!res?.ok) return reject(Object.assign(new Error(res?.error || 'Something went wrong'), { notStarted: res?.notStarted }));
+      if (!res?.ok) {
+        return reject(Object.assign(new Error(res?.error || 'Something went wrong'), { notStarted: res?.notStarted, reason: res?.reason }));
+      }
       resolve(res);
     });
   });

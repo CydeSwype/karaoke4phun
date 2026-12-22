@@ -45,30 +45,43 @@ function setConn(text, kind) {
   el.className = `conn ${kind}`;
 }
 
-async function join() {
-  if (!hostKey) {
-    setConn('No host key', 'bad');
-    toast('Open the console from the TV page on this computer, or use the host link.', { error: true, ms: 8000 });
-    return;
-  }
-  try {
-    const joined_ = await call(socket, 'console:join', { code, hostKey });
-    joinToken = joined_?.joinToken ?? null;
+// Joining waits for the TV page: until it opens the party, the server has no room for this code. Keep one quiet
+// retry going with a growing gap, toast a problem once, and let the header say what we're waiting for.
+const joiner = JoinRetry.create({
+  attempt: () => call(socket, 'console:join', { code, hostKey }),
+  shouldRetry: (err) => socket.connected && err.reason !== 'bad-host-key',
+  onOk(res) {
+    joinToken = res?.joinToken ?? null;
     renderJoinQr();
     renderAudienceLink();
     joined = true;
     Favs.load(socket);
     setConn('Connected', 'ok');
-  } catch (err) {
-    setConn('Not connected', 'bad');
-    toast(err.message, { error: true, ms: 6000 });
-    // The TV page may not have reopened the party after a server restart yet, so keep trying.
-    setTimeout(() => socket.connected && join(), 3000);
+  },
+  onFail(err, { repeat }) {
+    setConn(err.reason === 'no-party' ? 'Waiting for the TV page' : 'Not connected', 'bad');
+    if (!repeat) toast(err.message, { error: true, ms: 6000 });
+  },
+});
+
+function join() {
+  if (!hostKey) {
+    setConn('No host key', 'bad');
+    toast('Open the console from the TV page on this computer, or use the host link.', { error: true, ms: 8000 });
+    return;
   }
+  joiner.start();
 }
 
 socket.on('connect', join);
-socket.on('disconnect', () => setConn('Reconnecting…', 'bad'));
+socket.on('disconnect', () => {
+  joined = false;
+  joiner.stop();
+  setConn('Reconnecting…', 'bad');
+});
+// Try again straight away when the TV page on this computer opens the party, or when the host comes back to this tab.
+window.addEventListener('focus', () => joiner.nudge());
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && joiner.nudge());
 socket.on('room:notice', ({ message }) => toast(message));
 socket.on('player:status', (s) => {
   playing = s.playing;
@@ -760,6 +773,7 @@ if (castCh) {
       renderScreens();
     }
     if (m?.type === 'stop') CastSender.stop(); // a no-op unless this tab holds the session
+    if (m?.type === 'room' && m.code === code) joiner.nudge(); // the TV page just opened this party
   };
   castCh.postMessage({ type: 'ask' });
 }
