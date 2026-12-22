@@ -58,7 +58,7 @@ export class Room {
     this.mode = 'fair';
     // TV options, who may pause/skip ('host' | 'singer'), and whether joining needs the QR code (scanToJoin); set by the host
     // maxSongMin: longest song guests may add, in minutes (0 = no limit); scores: show a joke score after each song
-    this.display = { sidebar: true, music: true, control: 'singer', scanToJoin: false, maxSongMin: 0, scores: true };
+    this.display = { sidebar: true, music: true, musicFx: false, control: 'singer', scanToJoin: false, maxSongMin: 0, scores: true };
     this.joinToken = randomBytes(5).toString('hex'); // carried by the QR code; needed to join when scanToJoin is on
     this.bans = []; // { id, clientId, ipHash, name, until }
     this.tvIpHash = null;

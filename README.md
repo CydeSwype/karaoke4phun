@@ -92,7 +92,8 @@ The **H** key on the main TV shows the host QR code and the audience screen's ad
 - Add songs for anyone, including guests without a phone.
 - See how many songs each singer has sung and has queued, to keep the mix fair.
 - Show or hide the main TV's queue sidebar (for example, a clean full-screen video on the real TV).
-- Turn the between-song music on or off.
+- Turn the between-song music on or off, and (from the laptop console) its echo and reverb. They're off by default: the
+  music sounds cleaner and a Chromecast has less to do.
 - Choose who can pause, restart and skip: **the singer** (default) or **only the host**. Other guests never can.
 - Rename a guest (for an offensive name) or remove them. Removal can also block that device for 3 hours (and its network too, unless it shares the host's network, since most guests do). Blocked guests can be let back in.
 - Set a **song length limit** (5 to 10 minutes). Guests can't add or swap in longer songs; the host still can. Songs with

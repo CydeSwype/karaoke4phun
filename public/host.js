@@ -253,6 +253,7 @@ setInterval(maybePreload, 3000);
 
 // Background music plays whenever nothing is on the player: waiting for the first song, or between songs.
 function syncMusic() {
+  MUSIC.setEffects(state?.display?.musicFx === true); // echo and reverb only when the host turns them on
   const gap = !state?.nowPlaying || intermissionTimer !== null;
   if (started && !casting && gap && state?.display?.music !== false) MUSIC.play();
   else MUSIC.stop();

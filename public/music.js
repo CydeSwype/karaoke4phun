@@ -28,7 +28,11 @@ const MUSIC = (() => {
   const chance = (p) => Math.random() < p;
 
   /** Builds the synth graph on `ctx` and returns controls. `dest` is where the music goes. */
-  function createEngine(ctx, dest = ctx.destination, { light = false } = {}) {
+  /**
+   * `light` trims voices for weak devices (a Chromecast). `fx` adds the echo and reverb; without them
+   * the music is dry, and the two most expensive parts of the graph are never built.
+   */
+  function createEngine(ctx, dest = ctx.destination, { light = false, fx = true } = {}) {
     const beat = 60 / BPM;
     const stepLen = beat / 4; // 16th notes
     const transpose = pick([-3, -2, 0, 0, 2, 3]);
@@ -48,26 +52,33 @@ const MUSIC = (() => {
     const bus = ctx.createGain();
     bus.connect(tone).connect(comp).connect(master).connect(dest);
 
-    // Shared reverb (generated decaying-noise impulse) and a dotted-eighth echo for the melody.
-    const reverb = ctx.createConvolver();
-    reverb.buffer = makeImpulse(ctx, light ? 1.1 : 2.6); // the long tail is the most expensive thing here
-    const reverbSend = ctx.createGain();
-    reverbSend.gain.value = light ? 0.22 : 0.3;
-    reverbSend.connect(reverb).connect(bus);
+    // Effects: a shared reverb (generated decaying-noise impulse) and a dotted-eighth echo for the
+    // melody. Off means the voices skip them entirely, so a slow device never has to run them.
+    let reverbSend = null;
+    let echoSend = null;
+    if (fx) {
+      const reverb = ctx.createConvolver();
+      reverb.buffer = makeImpulse(ctx, light ? 1.1 : 2.6); // the long tail is the most expensive thing here
+      reverbSend = ctx.createGain();
+      reverbSend.gain.value = light ? 0.22 : 0.3;
+      reverbSend.connect(reverb).connect(bus);
 
-    const echo = ctx.createDelay(1);
-    echo.delayTime.value = beat * 0.75;
-    const echoTone = ctx.createBiquadFilter();
-    echoTone.type = 'lowpass';
-    echoTone.frequency.value = 2200;
-    const echoFb = ctx.createGain();
-    echoFb.gain.value = 0.38;
-    const echoSend = ctx.createGain();
-    echoSend.gain.value = 0.5;
-    echoSend.connect(echo);
-    echo.connect(echoTone).connect(echoFb).connect(echo);
-    echoTone.connect(bus);
-    echoTone.connect(reverbSend);
+      const echo = ctx.createDelay(1);
+      echo.delayTime.value = beat * 0.75;
+      const echoTone = ctx.createBiquadFilter();
+      echoTone.type = 'lowpass';
+      echoTone.frequency.value = 2200;
+      const echoFb = ctx.createGain();
+      echoFb.gain.value = 0.38;
+      echoSend = ctx.createGain();
+      echoSend.gain.value = 0.5;
+      echoSend.connect(echo);
+      echo.connect(echoTone).connect(echoFb).connect(echo);
+      echoTone.connect(bus);
+      echoTone.connect(reverbSend);
+    }
+    const toReverb = (node) => reverbSend && node.connect(reverbSend);
+    const toEcho = (node) => echoSend && node.connect(echoSend);
 
     const noise = makeNoise(ctx);
 
@@ -97,7 +108,7 @@ const MUSIC = (() => {
       const env = envGain(t, 0.075 * vel, 0.012, decay);
       carrier.connect(filt).connect(env);
       env.connect(bus);
-      env.connect(reverbSend);
+      toReverb(env);
       for (const o of [carrier, mod]) {
         o.start(t);
         o.stop(t + decay + 0.1);
@@ -132,8 +143,8 @@ const MUSIC = (() => {
       const env = envGain(t, 0.05 * vel, 0.006, 0.7);
       o.connect(env);
       env.connect(bus);
-      env.connect(echoSend);
-      env.connect(reverbSend);
+      toEcho(env);
+      toReverb(env);
       o.start(t);
       o.stop(t + 0.8);
     }
@@ -148,24 +159,33 @@ const MUSIC = (() => {
       o.stop(t + 0.4);
     }
 
-    function noiseHit(t, { type, freq, q = 0.7, peak, decay }) {
+    // Drum filters are shared: one bandpass for every snare and one highpass for every hat, instead of a
+    // new filter per hit. Same sound (the settings never change), far fewer nodes for a slow device.
+    const drumFilters = new Map();
+    function drumFilter(type, freq, q, { wet = false } = {}) {
+      const key = `${type}:${freq}:${q}:${wet}`;
+      if (!drumFilters.has(key)) {
+        const filt = ctx.createBiquadFilter();
+        filt.type = type;
+        filt.frequency.value = freq;
+        filt.Q.value = q;
+        filt.connect(bus);
+        if (wet) toReverb(filt);
+        drumFilters.set(key, filt);
+      }
+      return drumFilters.get(key);
+    }
+
+    function noiseHit(t, { type, freq, q = 0.7, peak, decay, wet = false }) {
       const src = ctx.createBufferSource();
       src.buffer = noise;
       src.loop = true;
-      const filt = ctx.createBiquadFilter();
-      filt.type = type;
-      filt.frequency.value = freq;
-      filt.Q.value = q;
       const env = envGain(t, peak, 0.002, decay);
-      src.connect(filt).connect(env);
-      env.connect(bus);
+      src.connect(env).connect(drumFilter(type, freq, q, { wet }));
       src.start(t, Math.random() * 0.5);
       src.stop(t + decay + 0.05);
-      return env;
     }
-    const snare = (t, vel) => {
-      noiseHit(t, { type: 'bandpass', freq: 1900, q: 0.9, peak: 0.2 * vel, decay: 0.16 }).connect(reverbSend);
-    };
+    const snare = (t, vel) => noiseHit(t, { type: 'bandpass', freq: 1900, q: 0.9, peak: 0.2 * vel, decay: 0.16, wet: true });
     const hat = (t, vel) => noiseHit(t, { type: 'highpass', freq: 7500, peak: 0.06 * vel, decay: 0.045 });
 
     // ---- sequencer: schedules 16th-note steps ahead of the audio clock
@@ -236,7 +256,12 @@ const MUSIC = (() => {
       master.gain.setTargetAtTime(level, now, Math.max(0.01, seconds / 3));
     }
 
-    return { scheduleUntil, restart, fadeTo, master };
+    /** Unhooks the engine from the speakers once it has faded out. */
+    function dispose() {
+      master.disconnect();
+    }
+
+    return { scheduleUntil, restart, fadeTo, master, dispose, fx };
   }
 
   function makeNoise(ctx) {
@@ -263,6 +288,9 @@ const MUSIC = (() => {
   let engine = null;
   let timer = null;
   let stopTimer = null;
+  let playing = false;
+  let light = false;
+  let fx = false; // echo and reverb: off unless the host turns them on
   let ahead = 0.5; // how far ahead notes are scheduled (seconds)
   let every = 120; // how often the scheduler wakes (ms)
 
@@ -270,19 +298,40 @@ const MUSIC = (() => {
     createEngine,
 
     /** Call from a click handler: browsers only allow audio after a user gesture. */
-    unlock({ light = false } = {}) {
+    unlock({ light: lightDevice = false } = {}) {
       if (ctx) return;
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
+      light = lightDevice;
       // A Chromecast has a weak processor: ask for big audio buffers (fewer dropouts) and a lighter engine.
       ctx = light ? new AC({ latencyHint: 'playback' }) : new AC();
-      engine = createEngine(ctx, ctx.destination, { light });
+      engine = createEngine(ctx, ctx.destination, { light, fx });
       ahead = light ? 1.2 : 0.5;
       every = light ? 250 : 120;
     },
 
+    /** Echo and reverb on or off. Swaps in a new engine, fading the old one out if music is playing. */
+    setEffects(on) {
+      fx = Boolean(on);
+      if (!ctx || engine.fx === fx) return;
+      const old = engine;
+      old.fadeTo(0, 0.3);
+      setTimeout(() => old.dispose(), 1500);
+      engine = createEngine(ctx, ctx.destination, { light, fx });
+      if (timer) {
+        engine.restart();
+        engine.scheduleUntil(ctx.currentTime + ahead);
+        if (playing) engine.fadeTo(LEVEL, 1.2);
+      }
+    },
+
+    get effects() {
+      return fx;
+    },
+
     play() {
       if (!ctx) return;
+      playing = true;
       clearTimeout(stopTimer);
       ctx.resume();
       if (!timer) {
@@ -294,6 +343,7 @@ const MUSIC = (() => {
     },
 
     stop() {
+      playing = false;
       if (!ctx || !timer) return;
       engine.fadeTo(0, 0.9);
       clearTimeout(stopTimer);

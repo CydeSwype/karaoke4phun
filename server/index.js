@@ -464,11 +464,12 @@ io.on('connection', (socket) => {
     broadcast(r);
   }));
 
-  socket.on('admin:display', handle(({ sidebar, music, control, scanToJoin, maxSongMin, scores }) => {
+  socket.on('admin:display', handle(({ sidebar, music, musicFx, control, scanToJoin, maxSongMin, scores }) => {
     const r = requireAdmin();
     // Only change the settings that were sent.
     if (sidebar !== undefined) r.display = { ...r.display, sidebar: Boolean(sidebar) };
     if (music !== undefined) r.display = { ...r.display, music: Boolean(music) };
+    if (musicFx !== undefined) r.display = { ...r.display, musicFx: Boolean(musicFx) };
     if (scanToJoin !== undefined) r.display = { ...r.display, scanToJoin: Boolean(scanToJoin) };
     if (scores !== undefined) r.display = { ...r.display, scores: Boolean(scores) };
     if (maxSongMin !== undefined) {

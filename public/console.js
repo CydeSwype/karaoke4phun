@@ -194,6 +194,7 @@ function renderForSinger() {
 function renderSettings() {
   $('#tv-sidebar').checked = state.display?.sidebar !== false;
   $('#tv-music').checked = state.display?.music !== false;
+  $('#tv-music-fx').checked = state.display?.musicFx === true;
   $('#tv-control').value = state.display?.control ?? 'singer';
   $('#tv-scan').checked = !!state.display?.scanToJoin;
   $('#tv-maxlen').value = String(state.display?.maxSongMin ?? 0);
@@ -337,6 +338,7 @@ $('#controls').addEventListener('click', (ev) => {
 
 $('#tv-sidebar').addEventListener('change', (ev) => call(socket, 'admin:display', { sidebar: ev.target.checked }).catch(fail));
 $('#tv-music').addEventListener('change', (ev) => call(socket, 'admin:display', { music: ev.target.checked }).catch(fail));
+$('#tv-music-fx').addEventListener('change', (ev) => call(socket, 'admin:display', { musicFx: ev.target.checked }).catch(fail));
 $('#tv-control').addEventListener('change', (ev) => call(socket, 'admin:display', { control: ev.target.value }).catch(fail));
 $('#fair-btn').addEventListener('click', () => call(socket, 'admin:fair').catch(fail));
 
