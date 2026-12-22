@@ -52,6 +52,7 @@ async function openRoom(switchTo) {
     store.set('hostKey', res.hostKey);
     store.set(`hostKey:${res.code}`, res.hostKey);
     await showLinks(res.code, res.hostKey, res.joinToken);
+    castChannel?.postMessage({ type: 'room', code: res.code, from: 'tv' }); // a waiting console tab can join now
     if (!RECEIVER) CastSender.partyChanged();
     if (switching) toast(`Switched to party ${res.code}. Phones join with the new QR code.`);
     return true;

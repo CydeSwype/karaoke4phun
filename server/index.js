@@ -209,7 +209,7 @@ const handle = (fn) => async (payload, ack) => {
   try {
     reply({ ok: true, ...(await fn(payload ?? {})) });
   } catch (err) {
-    reply({ ok: false, error: err.message, notStarted: err.notStarted || undefined });
+    reply({ ok: false, error: err.message, notStarted: err.notStarted || undefined, reason: err.reason || undefined });
   }
 };
 
@@ -246,7 +246,7 @@ io.on('connection', (socket) => {
     if (tooManyFails || !joinLimiter.hit(ip)) {
       stats.count('rateLimited');
       stats.noteBlock(tooManyFails ? 'join-after-fails' : 'join-rate', ip, what);
-      throw new Error('Too many tries from your network. Wait a few minutes and try again.');
+      throw Object.assign(new Error('Too many tries from your network. Wait a few minutes and try again.'), { reason: 'rate-limited' });
     }
     try {
       return fn(payload);
@@ -336,8 +336,11 @@ io.on('connection', (socket) => {
   // The host's laptop console: all the host tools, but it isn't a singer itself.
   socket.on('console:join', handle(guardJoin('console:join', ({ code, hostKey }) => {
     const r = rooms.get(String(code ?? '').toUpperCase());
-    if (!r) throw new Error('No party with that code. Is the TV page open?');
-    if (!hostKey || hostKey !== r.hostKey) throw new Error('That host link is out of date. Open the console again from the TV page.');
+    // A reason the console can act on: wait for the TV page to open the party, or stop trying with a stale key.
+    if (!r) throw Object.assign(new Error('No party with that code. Is the TV page open?'), { reason: 'no-party' });
+    if (!hostKey || hostKey !== r.hostKey) {
+      throw Object.assign(new Error('That host link is out of date. Open the console again from the TV page.'), { reason: 'bad-host-key' });
+    }
     room = r;
     role = 'console';
     isAdmin = true;
