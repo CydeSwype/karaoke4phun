@@ -758,7 +758,7 @@ function openAudienceCast() {
   const win = window.open(
     `/audience-cast?code=${encodeURIComponent(code)}${joinToken ? `#j=${joinToken}` : ''}`,
     'karaokefun-audience-cast',
-    'popup=yes,width=440,height=360',
+    'popup=yes,width=460,height=440',
   );
   if (!win) toast('The browser blocked the cast window. Allow pop-ups for this site and try again.', { error: true, ms: 6000 });
 }

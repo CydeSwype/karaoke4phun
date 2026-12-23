@@ -87,6 +87,8 @@ const CastSender = (() => {
     },
     /** Tell the TV about a new party code (after the host switches). */
     partyChanged: sendParty,
+    /** True once Google's Cast script has loaded and casting can start (Chrome on a computer or Android). */
+    ready: () => ready,
     /** True while this page holds a cast session. */
     active: () => ready && Boolean(context().getCurrentSession()),
     stop() {

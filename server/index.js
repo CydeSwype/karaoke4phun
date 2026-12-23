@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { randomInt } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
@@ -81,6 +82,25 @@ const newRoomLimiter = createLimiter({ windowMs: 60 * 60_000, max: 10 });
 // guessing looks like. A whole party can sit behind one address, so successful joins only get a generous cap.
 const joinFailLimiter = createLimiter({ windowMs: 10 * 60_000, max: 20 });
 const joinLimiter = createLimiter({ windowMs: 60_000, max: 120 });
+
+/** Says whether this address may start one more party, and counts it. Throws a friendly error if not. */
+function admitNewRoom(ip, what) {
+  if (rooms.size >= MAX_ROOMS || !newRoomLimiter.hit(ip)) {
+    stats.count('partiesBlocked');
+    stats.noteBlock('new-party', ip, `${what} rooms=${rooms.size}`);
+    throw new Error('Too many new parties right now. Try again in a bit.');
+  }
+}
+
+// Screen codes: a TV page (on a smart TV's browser or a laptop by the TV) shows a 6-digit code, and the host's
+// phone types it to send its party there. Code -> { socketId, expires }. One per TV page, dropped on disconnect.
+const SCREEN_CODE_MS = 2 * 60 * 60 * 1000;
+const MAX_SCREEN_CODES = 5000;
+const screenCodes = new Map();
+function dropScreenCode(socket) {
+  if (socket.data.screenCode) screenCodes.delete(socket.data.screenCode);
+  socket.data.screenCode = null;
+}
 const server = http.createServer(app);
 const io = new Server(server);
 
@@ -90,6 +110,9 @@ app.get('/console/:code', (_req, res) => res.sendFile(path.resolve('public/conso
 app.get('/a/:code', (_req, res) => res.sendFile(path.resolve('public/audience.html')));
 // The Google Cast receiver is the TV screen, running on the Google TV itself.
 app.get('/cast', (_req, res) => res.sendFile(path.resolve('public/host.html')));
+// A short address for a smart TV's browser or a laptop by the TV: the TV screen, which shows a screen code
+// the host's phone can type to put its party on that screen.
+app.get('/tv', (_req, res) => res.sendFile(path.resolve('public/host.html')));
 
 // The project's daily YouTube quota (10,000 by default). Raise it here if Google grants more.
 const DAILY_QUOTA = Number(process.env.YOUTUBE_DAILY_QUOTA) || 10_000;
@@ -107,6 +130,24 @@ function searchStatus() {
 
 app.get('/api/config', (_req, res) =>
   res.json({ baseUrl: publicBaseUrl(), searchEnabled: hasApiKey(), search: searchStatus() }));
+
+// A host starting a party from their phone, with no TV page open yet. The phone becomes the host (its link carries
+// the key), and the singer screen joins later: a Cast device, this phone on a cable, or a TV page by screen code.
+app.post('/api/party', (req, res) => {
+  if (req.get('sec-fetch-site') === 'cross-site') return res.status(403).json({ error: 'Start the party from karaokefun itself.' });
+  try {
+    admitNewRoom(req.ip, 'api/party');
+  } catch (err) {
+    return res.status(429).json({ error: err.message });
+  }
+  const room = new Room(makeRoomCode(new Set(rooms.keys())));
+  room.tvIpHash = stats.hash(`ip:${req.ip}`); // the host's network, for "don't block guests on the host's wifi"
+  rooms.set(room.code, room);
+  stats.startParty({ code: room.code, hostKey: room.hostKey, ip: req.ip });
+  room.touch();
+  saveRooms();
+  res.json({ code: room.code, hostKey: room.hostKey });
+});
 
 /** Notes a request refused by a rate limit: what it was and who (hashed), for the admin's debugging view. */
 function blockedHttp(kind, req) {
@@ -276,11 +317,7 @@ io.on('connection', (socket) => {
         stats.startParty({ code: room.code, hostKey: room.hostKey, ip: clientIp(socket) });
       }
     } else {
-      if (rooms.size >= MAX_ROOMS || !newRoomLimiter.hit(clientIp(socket))) {
-        stats.count('partiesBlocked');
-        stats.noteBlock('new-party', clientIp(socket), `host:open rooms=${rooms.size}`);
-        throw new Error('Too many new parties right now. Try again in a bit.');
-      }
+      admitNewRoom(clientIp(socket), 'host:open');
       room = !existing && /^[A-Z]{4}$/.test(wanted) && isHostKey(hostKey) ? new Room(wanted, hostKey) : new Room(makeRoomCode(new Set(rooms.keys())));
       stats.startParty({ code: room.code, hostKey: room.hostKey, ip: clientIp(socket) });
     }
@@ -590,6 +627,35 @@ io.on('connection', (socket) => {
     return { joinToken };
   }));
 
+  // A TV page that hasn't started yet offers itself as a screen for a party started on a phone ({ off: true } withdraws).
+  socket.on('screen:offer', handle(({ off } = {}) => {
+    if (off) {
+      dropScreenCode(socket);
+      return {};
+    }
+    const now = Date.now();
+    for (const [c, v] of screenCodes) if (v.expires < now) screenCodes.delete(c);
+    let screenCode = socket.data.screenCode;
+    if (!screenCode) {
+      if (screenCodes.size >= MAX_SCREEN_CODES) throw new Error('Too many screens waiting right now. Try again in a bit.');
+      do screenCode = String(randomInt(0, 1_000_000)).padStart(6, '0'); while (screenCodes.has(screenCode));
+      socket.data.screenCode = screenCode;
+    }
+    screenCodes.set(screenCode, { socketId: socket.id, expires: now + SCREEN_CODE_MS });
+    return { screenCode };
+  }));
+
+  // The host's phone sends its party to the screen showing this code. Wrong codes count as failed joins (guessing).
+  socket.on('screen:link', handle(guardJoin('screen:link', ({ screenCode }) => {
+    const r = requireAdmin();
+    const entry = screenCodes.get(String(screenCode ?? '').replace(/\D/g, ''));
+    const target = entry && entry.expires > Date.now() && io.sockets.sockets.get(entry.socketId);
+    if (!target) throw new Error("No screen with that code. Check the code on the TV, or reload the TV page for a new one.");
+    dropScreenCode(target);
+    target.emit('screen:assign', { code: r.code, hostKey: r.hostKey });
+    return {};
+  })));
+
   // The TV page says whether it is really the singer screen right now (started, not handed to a Cast device).
   socket.on('screen:ready', ({ ready } = {}) => {
     if (role !== 'tv' || !room) return;
@@ -599,6 +665,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
+    dropScreenCode(socket);
     presence.delete(socket.id);
     if (screenSockets.delete(socket.id) && room) updateScreen(room);
   });

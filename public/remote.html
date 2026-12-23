@@ -60,6 +60,11 @@
       <button class="install-x" id="install-dismiss" aria-label="Dismiss">✕</button>
     </div>
 
+    <div id="tv-banner" class="banner tv-banner hidden">
+      <div><strong>No TV connected yet.</strong> Songs wait in the queue until the singer screen is up.</div>
+      <button class="btn small" id="tv-banner-btn" type="button">Connect a TV</button>
+    </div>
+
     <div class="now-card" id="now-card">
       <img class="thumb" id="now-thumb" alt="">
       <div class="now-info">
@@ -189,12 +194,12 @@
         </div>
         <button class="btn ghost small" id="fair-btn">Use fair rotation</button>
       </div>
-      <div class="setting cast-setting">
+      <div class="setting">
         <div>
-          <strong>Cast to a TV</strong>
-          <p class="faint">Send the party to a Google TV or Chromecast. It plays on the TV itself. Chrome on Android only.</p>
+          <strong>Singer screen</strong>
+          <p class="faint" id="screen-desc"></p>
         </div>
-        <google-cast-launcher class="cast-btn"></google-cast-launcher>
+        <button class="btn ghost small" id="screen-btn" type="button">Connect a TV</button>
       </div>
       <h3 class="section-title">Singers tonight</h3>
       <ul id="singers" class="singers"></ul>
@@ -222,12 +227,53 @@
     </div>
   </div>
 
+  <!-- Getting the singer screen onto a TV: Chromecast, a cable from this phone, or a TV page by screen code -->
+  <div id="tv-setup" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="tv-setup-title">
+    <div class="sheet-inner tv-setup">
+      <div class="setup-head">
+        <h2 id="tv-setup-title">Put the singer screen on a TV</h2>
+        <button class="install-x" id="tv-setup-x" type="button" aria-label="Close">✕</button>
+      </div>
+      <p id="tv-setup-status" class="setup-status"></p>
+
+      <div class="setup-opt" id="opt-cast">
+        <h3>📡 Chromecast or Google TV</h3>
+        <p class="faint" id="cast-note"></p>
+        <div class="setup-actions">
+          <button class="btn small" id="cast-pick" type="button">Cast to a TV</button>
+          <button class="btn ghost small hidden" id="cast-stop" type="button">Stop casting</button>
+        </div>
+      </div>
+
+      <div class="setup-opt">
+        <h3>🔌 A cable from this phone to the TV</h3>
+        <p class="faint">With a USB-C to HDMI adapter, the TV shows whatever is on your phone, so this phone becomes the singer screen. Guests keep adding songs from their phones. To run the party at the same time, open your host link on a second phone or a laptop.</p>
+        <div class="setup-actions">
+          <button class="btn small" id="use-phone-tv" type="button">Use this phone as the singer screen</button>
+          <button class="btn ghost small" id="copy-host-link" type="button">Copy host link</button>
+        </div>
+      </div>
+
+      <div class="setup-opt">
+        <h3>🖥️ A smart TV's web browser, or a laptop by the TV</h3>
+        <p class="faint">On that screen, go to <strong id="tv-address">karaokefun.app/tv</strong> and type the 6-digit screen code it shows:</p>
+        <form id="screen-form" class="screen-form">
+          <input id="screen-code" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="123456" aria-label="Screen code from the TV" required>
+          <button class="btn small">Connect</button>
+        </form>
+      </div>
+
+      <div class="sheet-actions"><button class="btn ghost" id="tv-setup-done" type="button">Done</button></div>
+    </div>
+  </div>
+
   <div class="toasts" id="toasts"></div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/common.js"></script>
   <script src="/install.js"></script>
   <script src="/cast-sender.js"></script>
+  <script src="/tv-setup.js"></script>
   <script src="/shortcuts.js"></script>
   <script src="/recap.js"></script>
   <script src="/remote.js"></script>

@@ -28,6 +28,11 @@ let intermissionTimer = null;
 // gets the party from the phone or computer that cast it.
 const RECEIVER = location.pathname.replace(/\/$/, '') === '/cast';
 const ON_CAST_DEVICE = /CrKey/.test(navigator.userAgent);
+// A phone showing the singer screen itself (on a cable to the TV, which mirrors it), opened from the host view.
+const PHONE_SCREEN = RECEIVER && !ON_CAST_DEVICE
+  && (new URLSearchParams(location.hash.slice(1)).get('phone') === '1' || matchMedia('(pointer: coarse)').matches);
+// The TV page opened on a phone: offer the host view instead, which is made for phones.
+const ON_PHONE = !RECEIVER && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
 let castPlaying = true; // what the cast TV last reported, so Space can toggle it
 let casting = false; // this computer has handed the party to a Google TV
 
@@ -53,6 +58,7 @@ async function openRoom(switchTo) {
     store.set(`hostKey:${res.code}`, res.hostKey);
     await showLinks(res.code, res.hostKey, res.joinToken);
     castChannel?.postMessage({ type: 'room', code: res.code, from: 'tv' }); // a waiting console tab can join now
+    offerScreen();
     if (!RECEIVER) CastSender.partyChanged();
     if (switching) toast(`Switched to party ${res.code}. Phones join with the new QR code.`);
     return true;
@@ -85,7 +91,60 @@ async function showLinks(code, hostKey, joinToken) {
   $$('.audience-qr').forEach((img) => (img.src = qr(joinToken ? `${audienceUrl}#j=${joinToken}` : audienceUrl)));
   $('.audience-url').textContent = bare(audienceUrl);
   $$('.open-console').forEach((a) => (a.href = `/console/${code}`));
+  if (ON_PHONE) {
+    $('.host-qr-row').classList.add('hidden'); // a phone can't scan its own screen
+    $('#phone-host').href = `/r/${code}#host=${hostKey}&setup=1`;
+    $('.phone-row').classList.remove('hidden');
+  }
 }
+
+// ---- screen codes: a party started on the host's phone comes to this screen ----------------------
+// Before it starts, this page shows a 6-digit code. The host types it on their phone (Connect a TV), and the
+// server sends this page that party, which it then opens instead of its own.
+
+let linkedFromPhone = false; // this page took a phone's party by screen code, so it stops offering one
+function offerScreen() {
+  if (RECEIVER || started || casting || linkedFromPhone) return;
+  call(socket, 'screen:offer')
+    .then(({ screenCode }) => {
+      $('#pair-code').textContent = `${screenCode.slice(0, 3)} ${screenCode.slice(3)}`;
+      $('.pair-row').classList.remove('hidden');
+    })
+    .catch(() => $('.pair-row').classList.add('hidden'));
+}
+function withdrawScreen() {
+  $('.pair-row').classList.add('hidden');
+  socket.emit('screen:offer', { off: true });
+}
+socket.on('screen:assign', async ({ code, hostKey } = {}) => {
+  code = String(code ?? '').toUpperCase();
+  if (started || !/^[A-Z]{4}$/.test(code) || !/^[a-f0-9]{16}$/.test(String(hostKey))) return;
+  store.set(`hostKey:${code}`, hostKey);
+  store.set('hostCode', code);
+  store.set('hostKey', hostKey);
+  linkedFromPhone = true;
+  withdrawScreen();
+  if (!(await openRoom())) return;
+  $('#start-btn').textContent = 'Start the TV';
+  toast(`Connected to party ${code}. Press Start (or OK on the TV remote) to turn on the sound.`, { ms: 8000 });
+  // A smart TV's remote may not reach the button easily, so any key or click starts it.
+  const begin = () => $('#start-btn').click();
+  document.addEventListener('pointerdown', begin, { once: true });
+  document.addEventListener('keydown', begin, { once: true });
+});
+
+// Keep the screen on while it's the TV (a phone on a cable, or a laptop, would otherwise dim and sleep).
+let wakeLock = null;
+async function keepAwake() {
+  if (ON_CAST_DEVICE || !('wakeLock' in navigator) || wakeLock) return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch { /* not allowed here; nothing to do */ }
+}
+document.addEventListener('visibilitychange', () => {
+  if (started && document.visibilityState === 'visible') keepAwake();
+});
 
 $('#switch-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
@@ -356,6 +415,9 @@ function start() {
   if (started) return;
   started = true;
   reportScreen();
+  withdrawScreen();
+  keepAwake();
+  if (PHONE_SCREEN) setTimeout(armTapBar, 500);
   MUSIC.unlock({ light: ON_CAST_DEVICE }); // needs a click to be allowed to make sound (Cast devices allow it anyway)
   syncMusic();
   $('#start').classList.add('hidden');
@@ -366,7 +428,38 @@ function start() {
 $('#start-btn').addEventListener('click', () => {
   start();
   announceCasting();
-  if (RECEIVER) document.documentElement.requestFullscreen?.().catch(() => {});
+  if (RECEIVER) {
+    // A phone on a cable: full screen and sideways, so the TV gets a full picture.
+    document.documentElement.requestFullscreen?.()
+      .then(() => PHONE_SCREEN && screen.orientation?.lock?.('landscape'))
+      .catch(() => {});
+  }
+});
+
+// A phone showing the singer screen: tap for pause, skip and a way back to the host view. The TV mirrors the
+// phone, so the bar hides itself again after a few seconds.
+let tapTimer = null;
+function armTapBar() {
+  document.addEventListener('pointerdown', (ev) => {
+    if (ev.target.closest('#tap-bar')) return;
+    $('#tap-play').textContent = playerReady && player.getPlayerState?.() === YT.PlayerState.PAUSED ? 'Play' : 'Pause';
+    $('#tap-bar').classList.remove('hidden');
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => $('#tap-bar').classList.add('hidden'), 5000);
+  });
+}
+$('#tap-play').addEventListener('click', () => {
+  if (!playerReady || !state?.nowPlaying) return;
+  const paused = player.getPlayerState() === YT.PlayerState.PAUSED;
+  paused ? player.playVideo() : player.pauseVideo();
+  $('#tap-play').textContent = paused ? 'Pause' : 'Play';
+});
+$('#tap-skip').addEventListener('click', () => {
+  if (state?.nowPlaying) call(socket, 'song:skip', { entryId: state.nowPlaying.id }).catch((e) => toast(e.message, { error: true }));
+});
+$('#tap-back').addEventListener('click', (ev) => {
+  ev.preventDefault();
+  if (state?.code) location.href = `/r/${state.code}`; // the host key is already saved on this phone
 });
 
 // ---- Google Cast ------------------------------------------------------------------
@@ -414,7 +507,9 @@ if (RECEIVER) {
   if (ON_CAST_DEVICE) start();
   else {
     $('#start-btn').textContent = 'Start the TV';
-    $('#start .dim').textContent = 'This screen is the TV. Click anywhere or press any key to start, with sound and full screen.';
+    $('#start .dim').textContent = PHONE_SCREEN
+      ? 'This phone is the singer screen now. Plug it into the TV, turn it sideways, and tap anywhere to start. Tap later for pause, skip and the host controls.'
+      : 'This screen is the TV. Click anywhere or press any key to start, with sound and full screen.';
     // Browsers only allow sound and fullscreen after a click or key in this window, so any of them will do.
     const begin = () => $('#start-btn').click();
     document.addEventListener('pointerdown', begin, { once: true });
@@ -448,6 +543,8 @@ if (RECEIVER) {
     // Testing in a normal browser: /cast#party=CODE&key=KEY
     const hash = new URLSearchParams(location.hash.slice(1));
     receiveParty({ code: hash.get('party'), hostKey: hash.get('key'), mode: hash.get('mode'), joinToken: hash.get('j') });
+    // On a phone, take the host key out of the address once it's saved (a reload reopens the party from storage).
+    if (PHONE_SCREEN && hash.get('key')) history.replaceState(null, '', location.pathname);
   }
 } else {
   CastSender.init({
@@ -482,6 +579,7 @@ function setCasting(on, deviceName, external = false, via = 'cast') {
   casting = on;
   reportScreen();
   castExternal = on && external;
+  if (on) withdrawScreen();
   castDevice = on ? deviceName : '';
   if (!external) announceCasting();
   $('#casting').classList.toggle('hidden', !on);

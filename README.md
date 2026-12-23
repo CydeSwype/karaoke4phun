@@ -19,6 +19,15 @@ The **H** key on the main TV shows the host QR code and the audience screen's ad
 
 ## Setups
 
+- **Hosting from a phone (no computer).** On the phone, open the home page and tap **Host from this phone**. That
+  starts a party with this phone as the host and opens **Connect a TV**, which offers three ways to get the singer
+  screen up: **Chromecast** (the app's own Cast, Chrome on Android only; iPhone can't cast web pages), **a cable from
+  the phone** (USB-C to HDMI; the TV mirrors the phone, so **Use this phone as the singer screen** opens `/cast` on the
+  phone itself, full screen and sideways, kept awake, with a tap bar for pause, skip and back to the host view), or
+  **a smart TV's browser or a laptop by the TV** (open `/tv` there, which shows a 6-digit screen code; typing it on the
+  phone sends the party to that screen). Until a screen connects, the host phone shows a "No TV connected yet" banner,
+  and songs wait. The TV page opened on a phone offers the host view instead.
+
 - **One TV and phones (the usual party).** Open `/host` on the computer driving the TV, click
   **Start the party**, and press **F** for fullscreen. Guests scan the QR code. You scan the host QR code (press **H**)
   to run things from your phone.
