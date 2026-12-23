@@ -22,6 +22,8 @@ export const HISTORY_MAX = 200; // songs kept for the night recap
 export const AVG_SONG_SEC = 240;
 export const CHANGEOVER_SEC = 15;
 export const SONG_LIMITS_MIN = [0, 5, 6, 7, 8, 10]; // host's song length limit choices; 0 is no limit
+// Vibes for generated between-song music. Keep in step with VIBES in public/music.js.
+export const MUSIC_VIBES = ['lounge', 'pancakes', 'rainy', 'bonfire', 'neon', 'disco'];
 // A song only gets a joke score once it has been sung for a bit (not when it is skipped straight away).
 export const SCORE_MIN_PLAYED_SEC = 30;
 
@@ -58,7 +60,7 @@ export class Room {
     this.mode = 'fair';
     // TV options, who may pause/skip ('host' | 'singer'), and whether joining needs the QR code (scanToJoin); set by the host
     // maxSongMin: longest song guests may add, in minutes (0 = no limit); scores: show a joke score after each song
-    this.display = { sidebar: true, music: true, musicFx: false, control: 'singer', scanToJoin: false, maxSongMin: 0, scores: true };
+    this.display = { sidebar: true, music: true, musicGenerated: false, musicVibe: null, musicFx: false, control: 'singer', scanToJoin: false, maxSongMin: 0, scores: true };
     this.joinToken = randomBytes(5).toString('hex'); // carried by the QR code; needed to join when scanToJoin is on
     this.bans = []; // { id, clientId, ipHash, name, until }
     this.tvIpHash = null;

@@ -101,8 +101,11 @@ The **H** key on the main TV shows the host QR code and the audience screen's ad
 - Add songs for anyone, including guests without a phone.
 - See how many songs each singer has sung and has queued, to keep the mix fair.
 - Show or hide the main TV's queue sidebar (for example, a clean full-screen video on the real TV).
-- Turn the between-song music on or off, and (from the laptop console) its echo and reverb. They're off by default: the
-  music sounds cleaner and a Chromecast has less to do.
+- Turn the between-song music on or off. By default the TV plays **recorded music** (six tracks, one per vibe), which
+  sounds clean even on a first-generation Chromecast. From the laptop console you can turn on **generated music**,
+  made live on the TV, and pick its **vibe** (Late Night Lounge, Sunday Pancakes, Rainy Window, Beach Bonfire, Neon
+  Taxi, Disco Nap) or **shuffle** to a random one, plus its echo and reverb. The console remembers your last vibe for
+  the next party. To re-record the tracks after changing the music, see scripts/render-music.mjs.
 - Choose who can pause, restart and skip: **the singer** (default) or **only the host**. Other guests never can.
 - Rename a guest (for an offensive name) or remove them. Removal can also block that device for 3 hours (and its network too, unless it shares the host's network, since most guests do). Blocked guests can be let back in.
 - Set a **song length limit** (5 to 10 minutes). Guests can't add or swap in longer songs; the host still can. Songs with
@@ -168,7 +171,8 @@ public/host.*      TV screen with the YouTube IFrame player (also the Cast recei
 public/cast-sender.js  Cast button: sends the party to a Google TV
 public/remote.*    Phone remote (host tools when opened from the host QR code)
 public/audience.*  Audience screen, synced to the TV's playback reports
-public/music.js    Generated background music for between songs
+public/music.js    Background music for between songs: generated live, or the recorded tracks in public/music/
+public/vibes.js    The vibe menu and shuffle for the console
 public/index.html  Landing page
 ```
 

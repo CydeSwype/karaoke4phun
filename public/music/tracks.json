@@ -1,0 +1,38 @@
+[
+  {
+    "src": "/music/lounge.mp3",
+    "vibe": "lounge",
+    "name": "Late Night Lounge",
+    "seconds": 152
+  },
+  {
+    "src": "/music/pancakes.mp3",
+    "vibe": "pancakes",
+    "name": "Sunday Pancakes",
+    "seconds": 153
+  },
+  {
+    "src": "/music/rainy.mp3",
+    "vibe": "rainy",
+    "name": "Rainy Window",
+    "seconds": 149
+  },
+  {
+    "src": "/music/bonfire.mp3",
+    "vibe": "bonfire",
+    "name": "Beach Bonfire",
+    "seconds": 153
+  },
+  {
+    "src": "/music/neon.mp3",
+    "vibe": "neon",
+    "name": "Neon Taxi",
+    "seconds": 158
+  },
+  {
+    "src": "/music/disco.mp3",
+    "vibe": "disco",
+    "name": "Disco Nap",
+    "seconds": 158
+  }
+]

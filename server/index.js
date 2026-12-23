@@ -5,7 +5,7 @@ import path from 'node:path';
 import express from 'express';
 import { Server } from 'socket.io';
 import QRCode from 'qrcode';
-import { Room, makeRoomCode, isHostKey, CLAIM_LAPSE_MS, SONG_LIMITS_MIN } from './room.js';
+import { Room, makeRoomCode, isHostKey, CLAIM_LAPSE_MS, SONG_LIMITS_MIN, MUSIC_VIBES } from './room.js';
 import { RoomStore } from './roomStore.js';
 import { Ratings, rankByRating, isVideoId } from './ratings.js';
 import { createLimiter, limitRequests } from './ratelimit.js';
@@ -501,12 +501,17 @@ io.on('connection', (socket) => {
     broadcast(r);
   }));
 
-  socket.on('admin:display', handle(({ sidebar, music, musicFx, control, scanToJoin, maxSongMin, scores }) => {
+  socket.on('admin:display', handle(({ sidebar, music, musicGenerated, musicVibe, musicFx, control, scanToJoin, maxSongMin, scores }) => {
     const r = requireAdmin();
     // Only change the settings that were sent.
     if (sidebar !== undefined) r.display = { ...r.display, sidebar: Boolean(sidebar) };
     if (music !== undefined) r.display = { ...r.display, music: Boolean(music) };
     if (musicFx !== undefined) r.display = { ...r.display, musicFx: Boolean(musicFx) };
+    if (musicGenerated !== undefined) r.display = { ...r.display, musicGenerated: Boolean(musicGenerated) };
+    if (musicVibe !== undefined) {
+      if (!MUSIC_VIBES.includes(musicVibe)) throw new Error('Unknown music vibe');
+      r.display = { ...r.display, musicVibe };
+    }
     if (scanToJoin !== undefined) r.display = { ...r.display, scanToJoin: Boolean(scanToJoin) };
     if (scores !== undefined) r.display = { ...r.display, scores: Boolean(scores) };
     if (maxSongMin !== undefined) {
