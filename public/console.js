@@ -191,10 +191,34 @@ function renderForSinger() {
   $('#new-singer').classList.toggle('hidden', sel.value !== 'new');
 }
 
+// ---- generated music vibe: the console remembers the last pick for the next party --------------------
+
+$('#tv-vibe').innerHTML = Vibes.CHOICES.map((v) => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('');
+const rememberedVibe = () => {
+  const id = store.get('musicVibe');
+  return Vibes.CHOICES.some((v) => v.id === id) ? id : null;
+};
+let sentRememberedVibe = false;
+function setVibe(id) {
+  store.set('musicVibe', id);
+  $('#tv-vibe').value = id;
+  call(socket, 'admin:display', { musicVibe: id }).catch(fail);
+}
+
 function renderSettings() {
   $('#tv-sidebar').checked = state.display?.sidebar !== false;
   $('#tv-music').checked = state.display?.music !== false;
+  const generated = state.display?.musicGenerated === true;
+  $('#tv-music-gen').checked = generated;
+  $('#gen-settings').classList.toggle('hidden', !generated);
   $('#tv-music-fx').checked = state.display?.musicFx === true;
+  const vibe = state.display?.musicVibe;
+  if (vibe) $('#tv-vibe').value = vibe;
+  else if (rememberedVibe() && !sentRememberedVibe) {
+    // A new party: carry over the vibe this host picked last time.
+    sentRememberedVibe = true;
+    setVibe(rememberedVibe());
+  } else $('#tv-vibe').value = Vibes.DEFAULT;
   $('#tv-control').value = state.display?.control ?? 'singer';
   $('#tv-scan').checked = !!state.display?.scanToJoin;
   $('#tv-maxlen').value = String(state.display?.maxSongMin ?? 0);
@@ -339,6 +363,9 @@ $('#controls').addEventListener('click', (ev) => {
 $('#tv-sidebar').addEventListener('change', (ev) => call(socket, 'admin:display', { sidebar: ev.target.checked }).catch(fail));
 $('#tv-music').addEventListener('change', (ev) => call(socket, 'admin:display', { music: ev.target.checked }).catch(fail));
 $('#tv-music-fx').addEventListener('change', (ev) => call(socket, 'admin:display', { musicFx: ev.target.checked }).catch(fail));
+$('#tv-music-gen').addEventListener('change', (ev) => call(socket, 'admin:display', { musicGenerated: ev.target.checked }).catch(fail));
+$('#tv-vibe').addEventListener('change', (ev) => setVibe(ev.target.value));
+$('#vibe-shuffle').addEventListener('click', () => setVibe(Vibes.shuffle($('#tv-vibe').value)));
 $('#tv-control').addEventListener('change', (ev) => call(socket, 'admin:display', { control: ev.target.value }).catch(fail));
 $('#fair-btn').addEventListener('click', () => call(socket, 'admin:fair').catch(fail));
 

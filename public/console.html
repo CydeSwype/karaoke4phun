@@ -129,8 +129,21 @@
           <label class="switch"><input type="checkbox" id="tv-music"><span></span></label>
         </div>
         <div class="setting">
-          <div><strong>Echo and reverb on the music</strong><p class="faint">Off gives cleaner sound and less work for a Chromecast.</p></div>
-          <label class="switch"><input type="checkbox" id="tv-music-fx"><span></span></label>
+          <div><strong>Generated music</strong><p class="faint">Makes new music live on the TV. Off plays recorded music instead, which sounds clean even on an older Chromecast.</p></div>
+          <label class="switch"><input type="checkbox" id="tv-music-gen"><span></span></label>
+        </div>
+        <div id="gen-settings" class="sub-settings hidden">
+          <div class="setting">
+            <div><strong>Vibe</strong><p class="faint">Shuffle picks a different one at random.</p></div>
+            <div class="vibe-pick">
+              <select id="tv-vibe"></select>
+              <button id="vibe-shuffle" class="btn ghost small" type="button" aria-label="Shuffle to another vibe">🔀 Shuffle</button>
+            </div>
+          </div>
+          <div class="setting">
+            <div><strong>Echo and reverb</strong><p class="faint">Off gives cleaner sound and less work for the TV.</p></div>
+            <label class="switch"><input type="checkbox" id="tv-music-fx"><span></span></label>
+          </div>
         </div>
         <div class="setting">
           <div><strong>Who can pause and skip</strong><p class="faint">You always can.</p></div>
@@ -213,6 +226,7 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="/common.js"></script>
   <script src="/join-retry.js"></script>
+  <script src="/vibes.js"></script>
   <script src="/shortcuts.js"></script>
   <script src="/cast-sender.js"></script>
   <script src="/recap.js"></script>
