@@ -16,6 +16,8 @@ if (hashKey) store.set(`hostKey:${code}`, hashKey);
 // The QR code also carries a join token, which parties set to "scan to join" require.
 const hashToken = hashParams.get('j');
 if (hashToken) store.set(`joinToken:${code}`, hashToken);
+// A party just started from this phone (the home page's Host button): show the TV setup steps once joined.
+let showSetup = hashParams.get('setup') === '1';
 if (hashKey || hashToken) history.replaceState(null, '', location.pathname);
 const hostKey = store.get(`hostKey:${code}`);
 const joinToken = store.get(`joinToken:${code}`);
@@ -53,7 +55,18 @@ async function join(name) {
       $('#console-link').href = `/console/${code}#host=${hostKey}`;
       $('#console-banner').classList.remove('hidden');
     }
-    if (isAdmin) CastSender.init({ party: () => ({ code, hostKey }) });
+    if (isAdmin) {
+      CastSender.init({
+        party: () => ({ code, hostKey }),
+        onChange: (on, device) => {
+          phoneCast = { on, device: on ? device : '' };
+          renderTvSetup();
+        },
+      });
+      store.set('phoneParty', code); // the home page offers "Back to party" on this phone
+      if (showSetup) openTvSetup();
+      showSetup = false;
+    }
     if (isAdmin) {
       $('#fav-panel').classList.remove('hidden');
       Favs.load(socket);
@@ -133,6 +146,7 @@ socket.connect();
 // ---- rendering ------------------------------------------------------------------
 
 function render() {
+  renderTvSetup();
   renderNow();
   renderQueue();
   renderForSinger();
@@ -233,6 +247,92 @@ function renderForSinger() {
   ].join('');
   sel.value = [...sel.options].some((o) => o.value === current) ? current : 'me';
 }
+
+// ---- the singer screen: getting it onto a TV (host) ------------------------------------------
+// Three ways from a phone: cast to a Chromecast (Chrome on Android), a cable from this phone (the phone shows
+// the singer screen and the TV mirrors it), or a TV page on a smart TV's browser or a laptop, linked by the
+// 6-digit screen code it shows.
+
+let phoneCast = { on: false, device: '' };
+let castWaited = false;
+setTimeout(() => { castWaited = true; renderTvSetup(); }, 4000);
+new MutationObserver(() => renderTvSetup()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+
+function renderTvSetup() {
+  if (!isAdmin) {
+    $('#tv-banner').classList.add('hidden');
+    return;
+  }
+  const online = state?.screenOnline === true;
+  $('#tv-banner').classList.toggle('hidden', online || state?.screenOnline !== false);
+  const status = $('#tv-setup-status');
+  status.textContent = online
+    ? `✓ The TV is connected. Guests scan the QR code on it, or go to ${location.host} and type ${code}.`
+    : 'No TV connected yet. Songs wait in the queue until one is. Pick whichever way suits your TV:';
+  status.classList.toggle('on', online);
+  const advice = TvSetup.castAdvice({
+    ua: navigator.userAgent,
+    maxTouchPoints: navigator.maxTouchPoints,
+    castReady: CastSender.ready(),
+    devicesFound: document.body.classList.contains('cast-ready'),
+    casting: phoneCast.on,
+    device: phoneCast.device,
+    waited: castWaited,
+  });
+  $('#cast-note').textContent = advice.note;
+  $('#cast-pick').classList.toggle('hidden', !advice.canCast);
+  $('#cast-stop').classList.toggle('hidden', !advice.casting);
+  $('#tv-setup-done').textContent = online ? 'Done' : 'Later';
+  $('#screen-desc').textContent = phoneCast.on
+    ? `Casting to ${phoneCast.device}.`
+    : online
+      ? 'Connected.'
+      : 'Not on a TV yet. Songs wait until it is.';
+  $('#screen-btn').textContent = online ? 'TV options' : 'Connect a TV';
+}
+
+function openTvSetup() {
+  $('#tv-address').textContent = `${location.host}/tv`;
+  renderTvSetup();
+  $('#tv-setup').classList.remove('hidden');
+}
+const closeTvSetup = () => $('#tv-setup').classList.add('hidden');
+$('#tv-banner-btn').addEventListener('click', openTvSetup);
+$('#screen-btn').addEventListener('click', openTvSetup);
+$('#tv-setup-x').addEventListener('click', closeTvSetup);
+$('#tv-setup-done').addEventListener('click', closeTvSetup);
+$('#tv-setup').addEventListener('click', (ev) => ev.target.id === 'tv-setup' && closeTvSetup());
+
+$('#cast-pick').addEventListener('click', async () => {
+  if (!(await CastSender.request())) toast('Casting needs Chrome on Android or a computer.', { error: true });
+});
+$('#cast-stop').addEventListener('click', () => CastSender.stop());
+
+// The cable: this phone opens the singer screen itself (the same page a Chromecast runs), and the TV mirrors it.
+$('#use-phone-tv').addEventListener('click', () => {
+  location.href = `/cast#party=${code}&key=${hostKey}&phone=1`;
+});
+$('#copy-host-link').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(`${location.origin}/r/${code}#host=${hostKey}`);
+    toast('Copied. Anyone with this link can run the party, so only send it to yourself or a co-host.', { ms: 6000 });
+  } catch {
+    toast('Your browser would not let me copy that.', { error: true });
+  }
+});
+
+$('#screen-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const screenCode = TvSetup.screenCode($('#screen-code').value);
+  if (!screenCode) return toast('The screen code is the 6 digits on the TV.', { error: true });
+  try {
+    await call(socket, 'screen:link', { screenCode });
+    $('#screen-code').value = '';
+    toast('Sent to that screen. Press Start on it (or OK on the TV remote) to turn on the sound.', { ms: 6000 });
+  } catch (err) {
+    toast(err.message, { error: true, ms: 6000 });
+  }
+});
 
 function renderHostTab() {
   $('#tv-sidebar').checked = state.display?.sidebar !== false;

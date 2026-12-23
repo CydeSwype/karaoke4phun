@@ -13,9 +13,7 @@
     body { display: grid; place-items: center; min-height: 100vh; text-align: center; padding: 20px; }
     .box { max-width: 340px; }
     h1 { font: 800 22px var(--font-display); margin: 0 0 6px; }
-    .cast-big { display: none; width: 64px; height: 64px; margin: 14px auto; cursor: pointer; --connected-color: var(--accent); --disconnected-color: var(--text); }
-    .cast-ready .cast-big { display: block; }
-    .cast-big.hidden { display: none; }
+    #cast { margin: 14px auto 6px; }
     #status { margin: 8px 0 14px; }
     #status.on { color: var(--ok); }
   </style>
@@ -23,12 +21,12 @@
 <body>
   <div class="box">
     <h1>Audience screen</h1>
-    <p class="dim">Cast the crowd screen (the video, who's up next, the join QR code) to a second Chromecast.</p>
-    <google-cast-launcher id="cast" class="cast-big" title="Pick a Chromecast"></google-cast-launcher>
-    <p id="nodevice" class="faint">Looking for Chromecasts on your network…</p>
+    <p class="dim">Pick the Chromecast for the crowd screen (the video, who's up next, the join QR code). Choose a different one from the singer screen's.</p>
+    <button id="cast" class="btn hidden" type="button">Pick a Chromecast</button>
+    <p id="nodevice" class="faint">Getting Chrome's cast list ready…</p>
     <p id="status" class="dim"></p>
     <button id="stop" class="btn ghost hidden" type="button">Disconnect</button>
-    <p class="faint small-print">Keep this window open while it's casting. You can shrink it and tuck it away.</p>
+    <p class="faint small-print">Chrome casts one screen per tab, so the audience screen casts from this small window. Keep it open while it casts. You can shrink it and tuck it away.</p>
   </div>
   <script src="/cast-sender.js"></script>
   <script src="/audience-cast.js"></script>

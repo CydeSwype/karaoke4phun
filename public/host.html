@@ -22,6 +22,11 @@
         <img class="host-qr" alt="QR code for host controls">
         <p class="dim">📱 <strong>Host?</strong> Scan this with your phone to run the party from it, or press <kbd>C</kbd> for the laptop console. Same host either way. Keep this code to yourself.</p>
       </div>
+      <p class="phone-row hidden">
+        <a class="btn ghost" id="phone-host" href="#">Run the party from this phone instead</a>
+        <span class="dim">This page is the TV screen. On a phone, the host view is easier, and it helps you put this screen on a TV.</span>
+      </p>
+      <p class="pair-row hidden">📱 <strong>Hosting from your phone?</strong> On your phone, tap <em>Connect a TV</em> and type this screen code: <strong class="pair-code" id="pair-code"></strong></p>
       <p class="screen-row">
         <button id="use-tv" class="btn ghost" type="button">Use the connected TV as the screen</button>
         <span class="dim">A second screen is plugged into this computer. The TV goes on it, and this screen becomes the controls.</span>
@@ -136,6 +141,13 @@
       <p class="faint small-print">Run the queue, add songs for anyone and control the TV from this laptop.</p>
       <button id="stop-casting" class="btn ghost" type="button">Stop casting and play here</button>
     </div>
+  </div>
+
+  <!-- A phone showing the singer screen on a cable: tap for a few controls (the TV mirrors them, so they hide again) -->
+  <div id="tap-bar" class="tap-bar hidden">
+    <button class="btn ghost" id="tap-play" type="button">Pause</button>
+    <button class="btn ghost" id="tap-skip" type="button">Skip</button>
+    <a class="btn ghost" id="tap-back" href="#">Back to host controls</a>
   </div>
 
   <div class="toasts" id="toasts"></div>

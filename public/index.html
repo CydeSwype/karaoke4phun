@@ -54,9 +54,12 @@
     <p class="dim">Karaoke night with YouTube, a TV, and everyone's phones.</p>
     <div class="cards">
       <div class="card">
-        <h2>📺 This is the TV</h2>
-        <p>Open the big screen that plays songs and shows the queue.</p>
-        <a class="btn" href="/host">Open TV screen</a>
+        <h2>🎤 Host a party</h2>
+        <p id="host-lead">Run it from your phone or this computer, and put the singer screen on a TV.</p>
+        <a class="btn hidden" id="resume" href="#">Back to party <span id="resume-code"></span></a>
+        <button class="btn" id="phone-start" type="button">Host from this phone</button>
+        <a class="btn" id="tv-start" href="/host">Open TV screen here</a>
+        <p class="faint" id="host-note" style="font-size:13px"></p>
       </div>
       <div class="card">
         <h2>📱 Join a party</h2>
@@ -77,6 +80,46 @@
   </main>
   <script src="/explainer.js"></script>
   <script>
+    // Hosting: on a phone, the phone is the host and the TV comes next (cast, cable or a screen code).
+    // On a computer, the usual start is the TV screen on this computer.
+    const k4p = (key) => { try { return localStorage.getItem(`k4p:${key}`); } catch { return null; } };
+    const onPhone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+    const phoneBtn = document.getElementById('phone-start');
+    const tvBtn = document.getElementById('tv-start');
+    if (onPhone) {
+      tvBtn.classList.add('hidden'); // a phone on an HDMI cable becomes the TV from the setup steps instead
+      document.getElementById('host-lead').textContent = 'Run the party from this phone. Next you’ll put the singer screen on a TV: Chromecast, a cable, or the TV’s web browser.';
+    } else {
+      phoneBtn.classList.add('ghost');
+      phoneBtn.textContent = 'Host from my phone instead';
+      phoneBtn.parentNode.insertBefore(tvBtn, phoneBtn);
+      document.getElementById('host-note').textContent = 'On a phone? Open karaokefun.app there and tap Host from this phone.';
+    }
+    // A party this phone started earlier: offer to go back to it rather than starting another.
+    const lastCode = k4p('phoneParty');
+    if (lastCode && k4p(`hostKey:${lastCode}`)) {
+      const resume = document.getElementById('resume');
+      resume.href = `/r/${lastCode}`;
+      document.getElementById('resume-code').textContent = lastCode;
+      resume.classList.remove('hidden');
+    }
+    phoneBtn.addEventListener('click', async () => {
+      if (!onPhone && !confirm('This makes this device the host, with no TV screen yet. To put the TV on this computer, use Open TV screen here instead. Continue?')) return;
+      phoneBtn.disabled = true;
+      phoneBtn.textContent = 'Starting…';
+      try {
+        const res = await fetch('/api/party', { method: 'POST' });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.error || 'Could not start a party. Try again in a moment.');
+        localStorage.setItem('k4p:phoneParty', body.code);
+        location.href = `/r/${body.code}#host=${body.hostKey}&setup=1`;
+      } catch (err) {
+        phoneBtn.disabled = false;
+        phoneBtn.textContent = onPhone ? 'Host from this phone' : 'Host from my phone instead';
+        document.getElementById('host-note').textContent = err.message;
+      }
+    });
+
     document.getElementById('join').addEventListener('submit', (e) => {
       e.preventDefault();
       location.href = '/r/' + document.getElementById('code').value.trim().toUpperCase();

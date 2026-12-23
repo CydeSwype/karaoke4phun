@@ -56,6 +56,7 @@ const STEPS = [
         <li><strong>No sound?</strong> Check the TV's volume and input, then the computer's sound output. Adapters and docks pass sound along as long as the TV shows up as the output.</li>
         <li><strong>USB-C only works for video if the port and the cable both support it.</strong> The port needs DisplayPort (look for a <em>DP</em> or Thunderbolt ⚡ symbol; most recent laptops and Macs have it). The cable must be a full-featured one: a phone-charging cable or a plain USB 2.0 cable carries <em>no video</em>.</li>
         <li><strong>Not sure?</strong> Use a USB-C to HDMI adapter and a normal HDMI cable. That works with any video-capable USB-C port.</li>
+        <li><strong>From a phone:</strong> most recent phones send their screen over a USB-C to HDMI adapter (iPhone 15 and later, and most Android phones; some cheaper Android phones can't). The TV mirrors the phone, so the phone becomes the singer screen. Turn it sideways, plug in a charger if the adapter has a port, and run the party from a second phone with your host link.</li>
       </ul>`,
   },
   {
@@ -67,7 +68,8 @@ const STEPS = [
       <rect class="pink blink" x="240" y="165" width="160" height="30" rx="15"/><text x="320" y="185" style="fill:#1a0610">Start the party</text>
     </svg>`,
     body: `<ul>
-        <li>On the computer that will run the show, open <strong>karaokefun.app</strong> and choose <strong>Open TV screen</strong>.</li>
+        <li><strong>Hosting from your phone?</strong> Open <strong>karaokefun.app</strong> on it and tap <strong>Host from this phone</strong>. Then tap <strong>Connect a TV</strong>: cast to a Chromecast (Chrome on Android), plug the phone into the TV with a USB-C to HDMI adapter, or open <strong>karaokefun.app/tv</strong> on a smart TV's browser or a laptop and type the screen code it shows.</li>
+        <li><strong>Hosting from a computer?</strong> On the computer that will run the show, open <strong>karaokefun.app</strong> and choose <strong>Open TV screen here</strong>.</li>
         <li>Move that window to the TV (or cast it) and click <strong>Start the TV</strong>. This gets the sound and full screen going.</li>
         <li>The TV shows a <strong>4-letter code and a QR code</strong>. That's your party.</li>
         <li>Songs wait in the queue until a TV screen is connected, so you can set things up before the screen is ready.</li>
@@ -103,7 +105,7 @@ const STEPS = [
     </svg>`,
     body: `<p><strong>You're the host either way, with the same powers.</strong> The phone view and the laptop console are two layouts of the same thing, and one host key works for both.</p>
       <ul>
-        <li><strong>Host phone:</strong> scan the <em>host</em> QR on the TV (press <kbd>H</kbd> on the TV screen). Great for walking around the room. It adds songs, reorders, skips, and removes people.</li>
+        <li><strong>Host phone:</strong> start the party on your phone (<strong>Host from this phone</strong>), or scan the <em>host</em> QR on the TV (press <kbd>H</kbd> on the TV screen). Great for walking around the room. It adds songs, reorders, skips, and removes people.</li>
         <li><strong>Console:</strong> press <kbd>C</kbd> on the TV screen, or open the link from the TV's menu. It has a big queue, a search with previews, and the Screens panel for casting and displays. Best when you're sitting at a laptop.</li>
         <li>Opening the phone view on a laptop offers a one-click switch to the console, and the console links back to the phone view.</li>
       </ul>

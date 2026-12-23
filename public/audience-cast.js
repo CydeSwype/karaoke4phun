@@ -13,12 +13,22 @@ let busyShown = false;
 let device = '';
 
 function render() {
-  el('status').textContent = on ? `Showing on ${device}.` : 'Not casting.';
+  el('status').textContent = on ? `Showing on ${device}.` : 'Not casting yet.';
   el('status').classList.toggle('on', on);
   el('stop').classList.toggle('hidden', !on);
-  el('cast').classList.toggle('hidden', on);
-  if (!busyShown) el('nodevice').classList.toggle('hidden', document.body.classList.contains('cast-ready') || on);
+  // Our own button opens Chrome's device list, the same list the singer screen's Cast button shows.
+  el('cast').classList.toggle('hidden', on || !CastSender.ready());
+  if (!busyShown) el('nodevice').classList.toggle('hidden', CastSender.ready() || on);
 }
+
+/** Opens Chrome's list of Chromecasts. */
+async function pick() {
+  if (!(await CastSender.request())) {
+    el('nodevice').classList.remove('hidden');
+    el('nodevice').textContent = 'Casting needs Chrome. Open the host console in Chrome and try again.';
+  }
+}
+el('cast').addEventListener('click', pick);
 
 function announce() {
   channel?.postMessage({ type: 'audience', on, device });
@@ -56,9 +66,20 @@ window.addEventListener('pagehide', () => {
   channel?.postMessage({ type: 'audience', on: false, device: '' });
 });
 
+// Open Chrome's device list as soon as casting is ready, like the singer screen's button does. Chrome may want a
+// click in this window first; then the big button above does it.
+const readyWatch = setInterval(() => {
+  if (!CastSender.ready()) return;
+  clearInterval(readyWatch);
+  render();
+  if (!on && /^[A-Z]{4}$/.test(code)) pick();
+}, 200);
+setTimeout(() => clearInterval(readyWatch), 15000);
+
 // If no Chromecast shows up, say what to check instead of waiting forever.
 setTimeout(() => {
   if (!document.body.classList.contains('cast-ready') && !on) {
+    el('nodevice').classList.remove('hidden');
     el('nodevice').textContent = 'No Chromecast found. Check it is on the same wifi as this computer, and that Chrome is allowed under Local Network in System Settings. To use a TV plugged into this computer instead, close this and choose Use connected display in the console.';
   }
 }, 8000);
