@@ -207,13 +207,19 @@ function overLimit(video, display) {
  * Songs that ended a while ago (seen on reload or reconnect) are skipped.
  */
 const Scores = {
-  seen: null,
+  // The newest finished song when the page first got the party's state (null if none had finished yet).
+  // undefined until that first state arrives, so songs already sung before the page opened are skipped,
+  // but the first song of the night still gets its score.
+  seen: undefined,
   check(history, show) {
     const last = history?.[0];
+    if (this.seen === undefined) {
+      this.seen = last?.id ?? null;
+      return;
+    }
     if (!last || last.id === this.seen) return;
-    const first = this.seen === null;
     this.seen = last.id;
-    if (first || !Number.isFinite(last.score) || Date.now() - last.endedAt > 60_000) return;
+    if (!Number.isFinite(last.score) || Date.now() - last.endedAt > 60_000) return;
     show(last);
   },
 };
