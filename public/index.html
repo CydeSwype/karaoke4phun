@@ -30,6 +30,17 @@
     form { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
     input { background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 10px 16px; text-transform: uppercase; letter-spacing: .15em; font-weight: 700; width: 100%; outline: none; }
     input:focus { border-color: var(--accent); }
+    .perks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; list-style: none; padding: 0; margin: 18px 0 0; }
+    .perks li { border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--text-dim); background: var(--bg-raised); }
+    .demo { margin: 32px auto 0; max-width: 640px; }
+    .demo video { width: 100%; display: block; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg-sunken); }
+    .faq { max-width: 640px; margin: 40px auto 0; text-align: left; }
+    .faq h2 { text-align: center; font-size: 22px; margin: 0 0 12px; }
+    .faq details { border-top: 1px solid var(--line); padding: 14px 4px; }
+    .faq details:last-of-type { border-bottom: 1px solid var(--line); }
+    .faq summary { cursor: pointer; font-weight: 600; }
+    .faq details p { margin: 10px 0 0; color: var(--text-dim); font-size: 15px; line-height: 1.55; }
+    .oss { margin: 28px 0 0; color: var(--text-dim); font-size: 14px; }
   </style>
   <meta name="description" content="Party karaoke with your phones and any TV. Everyone picks songs from their phone, YouTube plays on the big screen. No app or account needed.">
   <link rel="canonical" href="https://karaokefun.app/">
@@ -51,7 +62,14 @@
 <body>
   <main>
     <h1 class="logo">karaoke<b>fun</b></h1>
-    <p class="dim">Karaoke night with YouTube, a TV, and everyone's phones.</p>
+    <p class="dim">Karaoke night with any TV and everyone's phones. No app, no sign-up, no fighting over the mic.</p>
+    <ul class="perks" aria-label="What you get">
+      <li>Free</li>
+      <li>Guests join with a QR code</li>
+      <li>Everyone gets a turn</li>
+      <li>Works with Chromecast</li>
+      <li>Open source</li>
+    </ul>
     <div class="cards">
       <div class="card">
         <h2>🎤 Host a party</h2>
@@ -72,6 +90,42 @@
       </div>
     </div>
     <p style="margin:28px 0 0"><button class="ex-open" type="button" data-explainer>▶ How it works for hosts</button></p>
+    <!-- Demo clip: drop a short muted video at public/demo.mp4 and it shows here; without the file this stays hidden. -->
+    <figure class="demo hidden" id="demo">
+      <video src="/demo.mp4" autoplay muted loop playsinline preload="auto" aria-label="A guest joins by QR code, picks a song and it plays on the TV"></video>
+    </figure>
+    <section class="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Questions hosts ask</h2>
+      <details>
+        <summary>Do guests need an app or an account?</summary>
+        <p>No. Guests scan the QR code on the TV, pick a name and search for songs in their phone's web browser.</p>
+      </details>
+      <details>
+        <summary>What do I need to host?</summary>
+        <p>A TV with speakers, and a computer or phone to run the party. Put the singer screen on the TV with a Chromecast or Google TV, a cable, or the TV's own web browser.</p>
+      </details>
+      <details>
+        <summary>Is it really free?</summary>
+        <p>Yes. Songs come from YouTube, which may show its own ads between or during videos.</p>
+      </details>
+      <details>
+        <summary>How does it keep things fair?</summary>
+        <p>Everyone gets one song per round, and phones show who's up next. The host can reorder or skip songs, and add songs for guests without a phone.</p>
+      </details>
+      <details>
+        <summary>What if search stops working?</summary>
+        <p>Search uses a daily allowance from YouTube. If it runs out, paste a YouTube link instead: in the YouTube app, tap Share, then Copy link.</p>
+      </details>
+      <details>
+        <summary>Can I use it at a bar or venue?</summary>
+        <p>karaokefun is made for home parties and private events. YouTube's terms cover personal, non-commercial viewing, so check them before using it at a public venue.</p>
+      </details>
+      <details>
+        <summary>Can I run my own copy?</summary>
+        <p>Yes. karaokefun is open source under the MIT license, and you can run it on your own computer. The code and setup steps are <a href="https://github.com/CydeSwype/karaoke4phun">on GitHub</a>.</p>
+      </details>
+    </section>
+    <p class="oss">Free and open source. <a href="https://github.com/CydeSwype/karaoke4phun">See the code on GitHub</a>.</p>
     <footer class="faint" style="margin-top:20px;font-size:13px;line-height:1.7">
       Song search and videos powered by YouTube. By using karaokefun you agree to the
       <a class="faint" href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>.<br>
@@ -80,6 +134,9 @@
   </main>
   <script src="/explainer.js"></script>
   <script>
+    // The demo clip only shows once it has loaded, so the page looks the same until public/demo.mp4 exists.
+    const demoVideo = document.querySelector('#demo video');
+    demoVideo.addEventListener('loadeddata', () => document.getElementById('demo').classList.remove('hidden'));
     // Hosting: on a phone, the phone is the host and the TV comes next (cast, cable or a screen code).
     // On a computer, the usual start is the TV screen on this computer.
     const k4p = (key) => { try { return localStorage.getItem(`k4p:${key}`); } catch { return null; } };
