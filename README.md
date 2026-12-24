@@ -211,3 +211,8 @@ Phones see an "Add to home screen" banner after joining. The installed app opens
 - Some videos can't be embedded or are blocked in your country. The TV announces it and skips to the next song.
 - YouTube may show ads between or during videos.
 - No key change or vocal removal, because the YouTube player doesn't expose its audio.
+
+## Contributing and license
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). The code is MIT licensed ([LICENSE](LICENSE)). The
+karaokefun name, logo and domain aren't covered by that license; see [TRADEMARKS.md](TRADEMARKS.md).
