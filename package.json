@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Party karaoke: TV host screen + phone remotes, songs from YouTube.",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=20.6"
