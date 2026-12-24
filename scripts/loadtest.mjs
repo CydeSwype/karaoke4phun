@@ -5,7 +5,7 @@
 //   node scripts/loadtest.mjs https://karaokefun.app  # against the live site
 //
 // It never searches YouTube, so it uses no API quota. Joins are paced under the per-address join limit, but the
-// 10 parties count against this address's new-party limit (10 an hour), and they show in the admin stats.
+// 10 parties count against this address's new-party limit (30 an hour), and they show in the admin stats.
 // The fake parties sit idle until the server drops them after about 12 hours.
 import { io } from 'socket.io-client';
 const URL = process.argv[2] || 'http://localhost:3000';

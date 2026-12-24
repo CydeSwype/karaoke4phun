@@ -77,7 +77,9 @@ if (TRUST_PROXY) app.set('trust proxy', TRUST_PROXY);
 // Search costs YouTube API quota and rooms cost memory, so cap what any one address can do.
 const searchLimiter = createLimiter({ windowMs: 60_000, max: 30 });
 const qrLimiter = createLimiter({ windowMs: 60_000, max: 60 });
-const newRoomLimiter = createLimiter({ windowMs: 60 * 60_000, max: 10 });
+// 30 an hour per address leaves room for many hosts behind one network (a carrier, an office) during a launch spike,
+// while still stopping a script from filling the 500-party cap.
+const newRoomLimiter = createLimiter({ windowMs: 60 * 60_000, max: 30 });
 // Joining: failures (wrong code, missing QR token, banned, bad host key) are limited hard, because that is what
 // guessing looks like. A whole party can sit behind one address, so successful joins only get a generous cap.
 const joinFailLimiter = createLimiter({ windowMs: 10 * 60_000, max: 20 });

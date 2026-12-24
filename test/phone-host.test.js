@@ -39,9 +39,9 @@ test('starting parties from phones is refused from other sites and rate limited'
   try {
     assert.equal((await newParty(srv, { 'Sec-Fetch-Site': 'cross-site' })).status, 403);
     const statuses = [];
-    for (let i = 0; i < 11; i++) statuses.push((await newParty(srv)).status);
-    assert.deepEqual(statuses.slice(0, 10), Array(10).fill(200));
-    assert.equal(statuses[10], 429, 'the 11th new party in an hour from one address is refused');
+    for (let i = 0; i < 31; i++) statuses.push((await newParty(srv)).status);
+    assert.deepEqual(statuses.slice(0, 30), Array(30).fill(200));
+    assert.equal(statuses[30], 429, 'the 31st new party in an hour from one address is refused');
   } finally {
     await srv.stop();
   }
