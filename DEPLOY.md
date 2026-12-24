@@ -128,7 +128,7 @@ journalctl -u karaoke4phun -n 50
 ## Limits built into the app
 
 Because this is public with no login, the app limits abuse: 30 searches/minute and 60 QR images/minute per
-address, 10 new parties/hour per address, and 500 parties at once. Over the limit, requests get HTTP 429 or the TV
+address, 30 new parties/hour per address, and 500 parties at once. Over the limit, requests get HTTP 429 or the TV
 shows "Too many new parties right now".
 
 YouTube's default API quota is 10,000 units a day, and each uncached search costs 100, so about 100 new searches
